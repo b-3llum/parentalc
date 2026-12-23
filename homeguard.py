@@ -18,6 +18,7 @@ PVAR = Path(os.environ.get("HG_PVAR", "/var/lib/homeguard-proxy"))
 CONFIG, ALLOW, RULES = ETC / "config.json", ETC / "allow.json", ETC / "rules.nft"
 STATE, SEEN = VAR / "state.json", PVAR / "seen.json"
 PANEL_PORT, PROXY_PORT, TICK = 8787, 3128, 10
+GRACE = 5 * 60  # seconds between locking and ending the session
 
 # "=host" matches exactly that host, "host" also matches its subdomains.
 BUNDLES = {
@@ -326,14 +327,15 @@ def kid(cfg):
 
 
 def sessions(user):
+    """(id, in the foreground) for each login. LockedHint is ignored: the user can set it themselves."""
     out = []
     for line in run("loginctl", "list-sessions", "--no-legend").stdout.splitlines():
         sid = line.split()[0] if line.split() else ""
         props = dict(l.split("=", 1) for l in run("loginctl", "show-session", sid, "-p", "Name", "-p", "Class",
-                     "-p", "Active", "-p", "LockedHint").stdout.splitlines() if "=" in l)
+                     "-p", "Active").stdout.splitlines() if "=" in l)
         if props.get("Name") == user and props.get("Class", "").startswith("user") \
                 and not props["Class"].startswith("user-"):
-            out.append((sid, props.get("Active") == "yes" and props.get("LockedHint") != "yes"))
+            out.append((sid, props.get("Active") == "yes"))
     return out
 
 
@@ -382,18 +384,23 @@ def tick(last):
         want = left <= 0
         if st.get("expired") is not want and set_expired(user, want):
             st["expired"] = want
-        warn = None
-        if not want:
+        warn, end = None, False
+        if want:
+            end = time.time() - st.setdefault("locked_since", time.time()) >= GRACE
+        else:
+            st.pop("locked_since", None)
             due = [m for m in (15, 5, 1) if left <= m]
             if not due:
                 st["warned"] = []
             elif min(due) not in st.get("warned", []):
                 st["warned"] = due
-                warn = f"The computer locks in about {max(1, round(left))} min. Save your work."
-    if want:
-        for sid, active in live:
-            if active:
-                run("loginctl", "lock-session", sid)
+                warn = (f"The computer locks in about {max(1, round(left))} min. "
+                        f"Save your work: programs close {GRACE // 60} min after that.")
+    if end and live:  # the lock screen runs as the user, so it cannot be the only barrier
+        run("loginctl", "terminate-user", user)
+    elif want:
+        for sid, _ in live:
+            run("loginctl", "lock-session", sid)
     elif warn and live:
         notify(cfg, warn)
     if not firewall_ok():
@@ -627,6 +634,25 @@ load();setInterval(()=>{if(!$('app').hidden&&!document.hidden)load()},15000);
 
 
 # ---------- command line ----------
+def init(user):
+    for d in (ETC, VAR):
+        d.mkdir(parents=True, exist_ok=True)
+    kid({"user": user})
+    password = read_json(CONFIG, {}).get("password") or hash_pw(ask_password())
+    with LOCK, open(VAR / "lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        day = {"start": "09:00", "end": "21:00", "cap": 0}
+        cfg = {"week": day, "weekend": day, "sites": [], "bundles": ["wikipedia", "search"],
+               "paused": False} | read_json(CONFIG, {})
+        old = cfg.get("user")
+        if old and old != user:  # let the old account back in; its lock state is not the new one's
+            set_expired(old, False)
+            write_json(STATE, {})
+        cfg.update(user=user, password=password)
+        write_json(CONFIG, cfg)
+        publish(cfg)
+
+
 def ask_password():
     if os.environ.get("HG_PASSWORD"):
         return os.environ["HG_PASSWORD"]
@@ -645,17 +671,7 @@ def main():
     if cmd == "proxy":
         return asyncio.run(Proxy().main())
     if cmd == "init":
-        for d in (ETC, VAR):
-            d.mkdir(parents=True, exist_ok=True)
-        cfg = read_json(CONFIG, {})
-        day = {"start": "09:00", "end": "21:00", "cap": 0}
-        cfg = {"week": day, "weekend": day, "sites": [], "bundles": ["wikipedia", "search"], "paused": False} | cfg
-        cfg["user"] = args[0]
-        kid(cfg)
-        cfg.setdefault("password", "")
-        cfg["password"] = cfg["password"] or hash_pw(ask_password())
-        write_json(CONFIG, cfg)
-        return publish(cfg)
+        return init(args[0])
     if cmd == "passwd":
         pw = hash_pw(ask_password())
         with store() as (cfg, _):

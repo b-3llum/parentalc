@@ -3,7 +3,7 @@
 Parental controls for a kid's Ubuntu PC that you can manage from your phone.
 
 - **Only approved websites open.** Everything else is blocked, in every app, not just the browser.
-- **The PC has opening hours.** 9:00 to 21:00 by default. Outside those hours the screen locks.
+- **The PC has opening hours.** 9:00 to 21:00 by default. Outside those hours the screen locks, and 5 minutes later your kid is logged out.
 - **You control it from a web page.** Approve sites, give extra time, turn the internet off, or lock the PC.
 - **Your kid can ask for a site.** Requests show up on your page and you approve them with one tap.
 
@@ -87,6 +87,10 @@ Approving `example.com` also approves everything under it, like `games.example.c
 
 Your kid opens **Ask for a website** from the apps menu to send a request. They get a warning 15, 5 and 1 minutes before the PC locks.
 
+**Unsaved work is lost** if the PC stays locked for 5 minutes, because your kid is then logged out. This also applies to **Lock now**, which gives no warning. Unlocking or giving extra time within those 5 minutes keeps everything open.
+
+The daily limit counts all the time your kid's account is on screen, even if they locked the screen themselves. To stop the clock, they should log out or suspend the PC.
+
 ## If something goes wrong
 
 **No site opens in your kid's account, even approved ones.** In their account, go to **Settings > Network > Proxy**, choose **Manual**, and set both HTTP and HTTPS to `127.0.0.1`, port `3128`.
@@ -114,6 +118,12 @@ To remove it, which also unlocks your kid's account:
 
 ```
 sudo bash install.sh uninstall
+```
+
+## Run the tests
+
+```
+python3 -m unittest discover tests
 ```
 
 ## What it can't do

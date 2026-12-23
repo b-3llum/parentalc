@@ -6,6 +6,7 @@ set -euo pipefail
 
 LIB=/usr/local/lib/homeguard
 UNITS=/etc/systemd/system
+DCONF=/etc/dconf
 say() { printf '\n== %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
@@ -14,16 +15,27 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 # Run a command as the limited account
 as_kid() { runuser -u "$KID" -- env HOME="$KID_HOME" "$@"; }
 
+configured_user() {
+  python3 -c 'import json;print(json.load(open("/etc/homeguard/config.json"))["user"])' 2>/dev/null || true
+}
+
+# Undo everything done to an account. Does nothing if the account is gone.
+release() {
+  local KID=$1 KID_HOME
+  id "$KID" >/dev/null 2>&1 || return 0
+  KID_HOME=$(getent passwd "$KID" | cut -d: -f6)
+  chage -E -1 "$KID"
+  as_kid rm -f "$KID_HOME/.config/environment.d/homeguard.conf" || true
+  as_kid dbus-run-session -- gsettings set org.gnome.system.proxy mode none || true
+}
+
 if [ "${1:-}" = uninstall ]; then
-  KID=$(python3 -c 'import json;print(json.load(open("/etc/homeguard/config.json"))["user"])' 2>/dev/null || true)
+  KID=$(configured_user)
   systemctl disable --now homeguard homeguard-proxy homeguard-firewall 2>/dev/null || true
   nft delete table inet homeguard 2>/dev/null || true
-  if [ -n "$KID" ]; then
-    KID_HOME=$(getent passwd "$KID" | cut -d: -f6)
-    chage -E -1 "$KID"
-    as_kid rm -f "$KID_HOME/.config/environment.d/homeguard.conf"
-    as_kid dbus-run-session -- gsettings set org.gnome.system.proxy mode none || true
-  fi
+  [ -z "$KID" ] || release "$KID"
+  [ ! -f "$DCONF/profile/user" ] || sed -i '/^system-db:homeguard$/d' "$DCONF/profile/user"
+  rm -rf "$DCONF/db/homeguard.d" "$DCONF/db/homeguard"
   command -v tailscale >/dev/null && tailscale serve reset || true
   rm -rf "$LIB" /etc/homeguard /var/lib/homeguard /var/lib/homeguard-proxy
   rm -f /usr/local/sbin/homeguard /usr/share/applications/homeguard-ask.desktop \
@@ -53,7 +65,7 @@ KID_HOME=$(getent passwd "$KID" | cut -d: -f6)
 
 say "Installing packages"
 apt-get update -q
-apt-get install -y -q python3 nftables libnotify-bin curl dbus-daemon libglib2.0-bin
+apt-get install -y -q python3 nftables libnotify-bin curl dbus-daemon libglib2.0-bin dconf-cli
 
 say "Installing the agent"
 id homeguard-proxy >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin homeguard-proxy
@@ -65,7 +77,21 @@ cat > /usr/local/sbin/homeguard <<EOF
 exec /usr/bin/python3 -I $LIB/homeguard.py "\$@"
 EOF
 chmod 755 /usr/local/sbin/homeguard
+OLD_KID=$(configured_user)
 /usr/local/sbin/homeguard init "$KID"
+if [ -n "$OLD_KID" ] && [ "$OLD_KID" != "$KID" ]; then
+  say "Removing the limits from $OLD_KID"
+  release "$OLD_KID"
+fi
+
+# Stop GNOME's screen lock from being switched off in user settings
+install -d -m 755 "$DCONF/profile" "$DCONF/db/homeguard.d/locks"
+printf '[org/gnome/desktop/lockdown]\ndisable-lock-screen=false\n' > "$DCONF/db/homeguard.d/00-homeguard"
+echo /org/gnome/desktop/lockdown/disable-lock-screen > "$DCONF/db/homeguard.d/locks/homeguard"
+[ -s "$DCONF/profile/user" ] || echo user-db:user > "$DCONF/profile/user"
+grep -qx system-db:homeguard "$DCONF/profile/user" || printf '\nsystem-db:homeguard\n' >> "$DCONF/profile/user"
+chmod 644 "$DCONF/profile/user" "$DCONF/db/homeguard.d/00-homeguard" "$DCONF/db/homeguard.d/locks/homeguard"
+dconf update
 
 cat > "$UNITS/homeguard-firewall.service" <<EOF
 [Unit]
@@ -154,8 +180,14 @@ if ! command -v tailscale >/dev/null; then
   fi
 fi
 if command -v tailscale >/dev/null; then
-  echo "If a link appears, open it and sign in with YOUR Tailscale account."
-  tailscale up --ssh || echo "Tailscale sign-in did not finish. Later: sudo tailscale up --ssh"
+  if ! tailscale status >/dev/null 2>&1; then
+    echo "If a link appears, open it and sign in with YOUR Tailscale account."
+    tailscale up || echo "Tailscale sign-in did not finish. Later: sudo tailscale up"
+  fi
+  if tailscale debug prefs 2>/dev/null | grep -q '"RunSSH": true'; then
+    echo "Note: Tailscale SSH is on (older versions of this installer enabled it)."
+    echo "Homeguard does not need it. To turn it off: sudo tailscale set --ssh=false"
+  fi
   tailscale serve --bg 8787 || echo "Later: sudo tailscale serve --bg 8787"
   tailscale serve status || true
 else
