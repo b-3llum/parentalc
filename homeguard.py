@@ -29,9 +29,11 @@ BUNDLES = {
                   "education.gouv.fr", "lumni.fr"]),
     "khan": ("Khan Academy", ["khanacademy.org", "kastatic.org", "kasandbox.org"]),
 }
-# Browser background chatter that would only clutter the blocked list.
+# Browser background chatter that would only clutter the blocked list. Keep shared hosts that sites
+# need, like fonts.googleapis.com, out of here: hiding them makes a broken site impossible to diagnose.
 NOISE = ["mozilla.com", "mozilla.org", "mozilla.net", "firefox.com", "gvt1.com", "gvt2.com",
-         "googleapis.com", "doubleclick.net", "google-analytics.com", "googletagmanager.com"]
+         "safebrowsing.googleapis.com", "update.googleapis.com", "content-autofill.googleapis.com",
+         "optimizationguide-pa.googleapis.com", "doubleclick.net", "google-analytics.com", "googletagmanager.com"]
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
 
 
@@ -93,6 +95,42 @@ def upstream_for(host):
     if re.fullmatch(r"(www\.)?google(\.[a-z]{2,3}){1,2}", host):
         return "forcesafesearch.google.com"
     return SAFE.get(host, host)
+
+
+async def read_hello(r):
+    """Read a TLS ClientHello. Returns the raw bytes and the site name in it ("" if there is none)."""
+    raw, msg = b"", b""
+    while len(msg) < 4 or len(msg) < 4 + int.from_bytes(msg[1:4], "big"):
+        head = await r.readexactly(5)
+        size = int.from_bytes(head[3:], "big")
+        if head[0] != 22 or not 0 < size <= 16384 or len(raw) > 65536:
+            raise ValueError("not a TLS handshake")
+        part = await r.readexactly(size)
+        raw, msg = raw + head + part, msg + part
+        if msg[0] != 1:
+            raise ValueError("not a ClientHello")
+    return raw, hello_name(msg[4:4 + int.from_bytes(msg[1:4], "big")])
+
+
+def hello_name(b):
+    def take(data, width):  # a length-prefixed field, and what follows it
+        end = width + int.from_bytes(data[:width], "big")
+        if len(data) < max(width, end):
+            raise ValueError("truncated ClientHello")
+        return data[width:end], data[end:]
+    rest = b[34:]                    # version, random
+    for width in (1, 2, 1):          # session id, ciphers, compression
+        _, rest = take(rest, width)
+    exts = take(rest, 2)[0] if rest else b""
+    while exts:
+        kind = exts[:2]
+        body, exts = take(exts[2:], 2)
+        if kind == b"\0\0":          # server_name
+            names = take(body, 2)[0]
+            if names[:1] != b"\0":
+                raise ValueError("bad server name")
+            return take(names[1:], 2)[0].decode("ascii").lower()
+    return ""
 
 
 class Proxy:
@@ -181,7 +219,7 @@ class Proxy:
             "{{ROWS}}", rows or "<li>Nothing blocked recently.</li>")
 
     async def local(self, method, path, headers, r, w):
-        """The page he sees at http://127.0.0.1:3128/"""
+        """The page the limited user sees at http://127.0.0.1:3128/"""
         if method == "POST" and path == "/ask" and headers.get("sec-fetch-site", "same-origin") == "same-origin":
             size = min(int(headers.get("content-length", "0") or 0), 2048)
             form = parse_qs((await asyncio.wait_for(r.readexactly(size), 10)).decode("utf-8", "replace"))
@@ -219,6 +257,14 @@ class Proxy:
             if method == "CONNECT":
                 w.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
                 await w.drain()
+                # Shared servers host many sites: hold the connection to the name that was approved.
+                hello, name = await asyncio.wait_for(read_hello(r), 30)
+                if name != host:
+                    if not self.ok(name):
+                        self.note(name)
+                    return
+                up.write(hello)
+                await up.drain()
             else:
                 path = (url.path or "/") + (f"?{url.query}" if url.query else "")
                 drop = ("host", "connection", "proxy-connection", "proxy-authorization", "keep-alive", "upgrade")
@@ -596,7 +642,7 @@ li label{display:flex;flex:1;align-items:center;gap:.7rem;color:var(--ink);font-
 <section><h2>Hours</h2><form id=hours>
 <div class=hours><b>Monday to Friday</b><label>From<input type=time name=week-start required></label><label>To<input type=time name=week-end required></label><label>Limit (min)<input type=number name=week-cap min=0 max=1440></label></div>
 <div class=hours><b>Weekend</b><label>From<input type=time name=weekend-start required></label><label>To<input type=time name=weekend-end required></label><label>Limit (min)<input type=number name=weekend-cap min=0 max=1440></label></div>
-<p><small>A limit of 0 means no daily limit. Times use his computer's clock.</small></p><button class=go>Save hours</button></form></section>
+<p><small>A limit of 0 means no daily limit. Times use that computer's clock.</small></p><button class=go>Save hours</button></form></section>
 </div></div></main><div id=msg role=status hidden></div><script>
 const $=i=>document.getElementById(i);let S=null,dirty=false,timer;
 function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,3500)}
@@ -605,7 +651,7 @@ async function api(path,body){
   const d=await r.json();if(r.status===401&&path!=='/api/login'){$('app').hidden=true;$('login').hidden=false}
   if(!r.ok)throw Error(d.error);return d}
 async function act(body,done){try{S=await api('/api/act',body);draw();if(done)say(done);return true}catch(e){say(e.message);return false}}
-async function load(){try{S=await api('/api/state');$('login').hidden=true;$('app').hidden=false;draw()}catch(e){if(S&&!$('app').hidden)say('His computer is not reachable')}}
+async function load(){try{S=await api('/api/state');$('login').hidden=true;$('app').hidden=false;draw()}catch(e){if(S&&!$('app').hidden)say('The computer is not reachable')}}
 const dur=m=>m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';
 function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
 function btn(x,c,f,label){const b=el('button',x,c);b.type='button';b.onclick=f;if(label)b.setAttribute('aria-label',label);return b}
@@ -615,10 +661,10 @@ function draw(){
   const bad=Object.keys(S.health).filter(k=>!S.health[k]);
   $('health').textContent=bad.length?bad.join(' and ')+' not running':'Protection running';$('health').className=bad.length?'off':'';
   $('big').textContent=S.why?'Locked':dur(S.left)+' left';
-  $('sub').textContent=(S.why?S.why+'. ':'')+'Used today: '+dur(S.used)+'. '+(S.paused?'Internet is off. ':'')+'His clock: '+S.clock+'.';
+  $('sub').textContent=(S.why?S.why+'. ':'')+'Used today: '+dur(S.used)+'. '+(S.paused?'Internet is off. ':'')+'Computer clock: '+S.clock+'.';
   $('pause').textContent=S.paused?'Turn internet on':'Turn internet off';$('lock').textContent=S.locked?'Unlock':'Lock now';
   fill('seen',S.seen.map(e=>{const l=el('li'),s=el('span',e.host);
-    s.append(e.asked?el('small','He asked for this','tag'):el('small','Tried '+e.n+' times'));
+    s.append(e.asked?el('small','Asked for this','tag'):el('small','Tried '+e.n+' times'));
     l.append(s,btn('Approve','go',()=>act({op:'allow',host:e.host},e.host+' approved'),'Approve '+e.host),btn('Hide','',()=>act({op:'dismiss',host:e.host}),'Hide '+e.host));return l}),'Nothing waiting.');
   fill('sites',S.sites.map(h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',()=>act({op:'deny',host:h},h+' removed'),'Remove '+h));return l}),'No single sites yet. Bundles are separate.');
   fill('bundles',S.bundles.map(b=>{const l=el('li'),a=el('label'),c=el('input');c.type='checkbox';c.checked=b.on;c.onchange=()=>act({op:'bundle',id:b.id,on:c.checked});a.append(c,b.name);l.append(a);return l}),'');

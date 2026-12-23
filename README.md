@@ -130,4 +130,9 @@ python3 -m unittest discover tests
 
 - It only covers this PC. Phones, tablets and consoles need their own controls.
 - Someone could start the PC from a USB stick and skip all of this. Set a BIOS password and turn off USB boot.
+- It checks the name of each site, not the encrypted traffic. Someone skilled could still reach another site hosted on the same servers as an approved one.
 - It can't judge what's inside an approved site. Be careful with YouTube, games and anything with chat.
+
+## License
+
+[MIT](LICENSE)

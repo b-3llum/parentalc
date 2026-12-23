@@ -29,6 +29,18 @@ release() {
   as_kid dbus-run-session -- gsettings set org.gnome.system.proxy mode none || true
 }
 
+# Remove the panel from Tailscale Serve, leaving anything else served from this PC alone
+unserve() {
+  command -v tailscale >/dev/null || return 0
+  tailscale serve status --json 2>/dev/null | python3 -c '
+import json, sys
+web = json.load(sys.stdin).get("Web") or {}
+sys.exit(not any(host.endswith(":443") and site["Handlers"].get("/", {}).get("Proxy") == "http://127.0.0.1:8787"
+                 for host, site in web.items()))' 2>/dev/null || return 0
+  tailscale serve --https=443 --set-path=/ off \
+    || echo "Could not remove the panel from Tailscale. Run: sudo tailscale serve --https=443 --set-path=/ off"
+}
+
 if [ "${1:-}" = uninstall ]; then
   KID=$(configured_user)
   systemctl disable --now homeguard homeguard-proxy homeguard-firewall 2>/dev/null || true
@@ -36,7 +48,7 @@ if [ "${1:-}" = uninstall ]; then
   [ -z "$KID" ] || release "$KID"
   [ ! -f "$DCONF/profile/user" ] || sed -i '/^system-db:homeguard$/d' "$DCONF/profile/user"
   rm -rf "$DCONF/db/homeguard.d" "$DCONF/db/homeguard"
-  command -v tailscale >/dev/null && tailscale serve reset || true
+  unserve
   rm -rf "$LIB" /etc/homeguard /var/lib/homeguard /var/lib/homeguard-proxy
   rm -f /usr/local/sbin/homeguard /usr/share/applications/homeguard-ask.desktop \
         "$UNITS"/homeguard.service "$UNITS"/homeguard-proxy.service "$UNITS"/homeguard-firewall.service
@@ -58,7 +70,7 @@ id "$KID" >/dev/null 2>&1 || die "no account called '$KID'"
 [ "$KID" != "${SUDO_USER:-}" ] || die "that is the account you are using now. Pick the limited one"
 for g in sudo admin adm wheel lxd docker libvirt disk; do
   if id -nG "$KID" | tr ' ' '\n' | grep -qx "$g"; then
-    die "'$KID' is in the '$g' group, which gives admin-level access. Fix with: sudo gpasswd -d $KID $g   then log him out and rerun"
+    die "'$KID' is in the '$g' group, which gives admin-level access. Fix with: sudo gpasswd -d $KID $g   then log that account out and rerun"
   fi
 done
 KID_HOME=$(getent passwd "$KID" | cut -d: -f6)
@@ -168,7 +180,7 @@ as_kid dbus-run-session -- sh -c '
   gsettings set org.gnome.system.proxy.https host 127.0.0.1
   gsettings set org.gnome.system.proxy.https port 3128
   gsettings set org.gnome.system.proxy mode manual' \
-  || echo "Could not set his proxy. In his Settings > Network > Proxy, choose Manual, 127.0.0.1 port 3128 for HTTP and HTTPS."
+  || echo "Could not set the proxy. In $KID's Settings > Network > Proxy, choose Manual, 127.0.0.1 port 3128 for HTTP and HTTPS."
 
 say "Remote access with Tailscale"
 if ! command -v tailscale >/dev/null; then
