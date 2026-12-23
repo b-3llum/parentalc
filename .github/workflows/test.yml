@@ -10,8 +10,12 @@ jobs:
       - run: python3 -m unittest discover tests
       - run: shellcheck install.sh tests/integration.sh
   install:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, desktop]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: sudo CI=true bash tests/integration.sh
+      - run: sudo CI=true bash tests/integration.sh ${{ matrix.part }}

@@ -4,6 +4,7 @@
 set -uo pipefail
 [ "${CI:-}" = true ] && [ "$(id -u)" = 0 ] || { echo "Only for CI, as root"; exit 1; }
 cd "$(dirname "$0")/.." || exit 1
+PART=${1:-core}   # core or desktop
 FAILED=0
 check() { local name=$1; shift; if "$@" >/tmp/out 2>&1; then echo "ok    $name"; else echo "FAIL  $name"; tail -15 /tmp/out; FAILED=1; fi; }
 fails() { ! "$@"; }
@@ -17,7 +18,50 @@ panel() { curl -sf -b /tmp/jar -c /tmp/jar -H 'X-Homeguard: 1' -d "$2" "http://1
 export HG_PASSWORD=integration-pass HG_TAILSCALE=n
 P=http://127.0.0.1:3128
 
+finish() {
+  [ $FAILED = 0 ] || journalctl -u 'homeguard*' -u gdm -u gnome-remote-desktop --no-pager | tail -60
+  exit $FAILED
+}
+rdp_up() { ss -ltnH | grep -q ':3389 '; }
 useradd -m kid1; useradd -m kid2
+
+if [ "$PART" = desktop ]; then
+  export DEBIAN_FRONTEND=noninteractive HG_DESKTOP=y HG_SSH=n
+  echo 'man-db man-db/auto-update boolean false' | debconf-set-selections
+  apt-get update -q >/dev/null
+  apt-get install -y -q --no-install-recommends gdm3 gnome-shell gnome-remote-desktop gnome-keyring \
+    libpam-gnome-keyring pipewire wireplumber >/tmp/apt 2>&1 || tail -20 /tmp/apt
+  systemctl start gdm || true
+  # Stand-in for Tailscale: only gives an address
+  printf '#!/bin/sh\n[ "$1" != ip ] || echo 100.64.0.1\n' > /usr/local/bin/tailscale; chmod +x /usr/local/bin/tailscale
+  check "install with remote desktop" bash install.sh kid1
+  check "remote desktop listens" soon rdp_up
+  closed() { ! timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1"; }
+  check "it is closed outside Tailscale" closed 3389
+  # A real GNOME session for the kid, without a monitor
+  cat > /tmp/session.sh <<'EOS'
+printf kidpass | gnome-keyring-daemon --unlock --components=secrets
+systemctl --user start pipewire wireplumber
+exec gnome-shell --headless --virtual-monitor 1280x720
+EOS
+  systemd-run -q --unit=kid-gnome --uid=kid1 -p PAMName=login -p Environment=XDG_SESSION_CLASS=user \
+    -p Environment=XDG_SESSION_TYPE=wayland bash -c \
+    'export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; . /tmp/session.sh'
+  sleep 8
+  loginctl list-sessions --no-legend
+  check "watch the screen" homeguard watch
+  sed 's/password:.*/password: (hidden)/' /tmp/out | tail -2
+  kid_port() { ss -ltnHe | grep -q "uid:$(id -u kid1) "; }
+  check "kid's sharing listens" kid_port
+  check "kid's sharing is closed outside Tailscale" closed 3390
+  check "stop watching" homeguard unwatch
+  check "kid's sharing stopped" soon fails kid_port
+  [ $FAILED = 0 ] || { journalctl -u kid-gnome --no-pager | tail -25; journalctl _UID="$(id -u kid1)" --no-pager | tail -40; }
+  check "uninstall" bash install.sh uninstall
+  check "remote desktop is off" fails rdp_up
+  finish
+fi
+
 check "install" bash install.sh kid1
 for s in homeguard homeguard-proxy homeguard-firewall; do check "$s is running" systemctl is-active $s; done
 check "kid cannot go direct" fails as kid1 curl -s -m 5 https://example.com
@@ -49,19 +93,12 @@ panel act '{"op":"lock","on":false}' >/dev/null; check "unlock lets them back" s
 nft flush ruleset; sleep 13
 check "firewall comes back by itself" fails as kid1 curl -s -m 5 https://example.com
 
-HG_DESKTOP=y; export HG_DESKTOP
-check "update, move to kid2, add remote desktop" bash install.sh kid2
-grep -A2 -i 'remote desktop' /tmp/out | sed 's/Password:.*/Password: (hidden)/'
+check "update and move to kid2" bash install.sh kid2
 check "kid1 is free again" as kid1 curl -sf -m 10 -o /dev/null https://example.com
 check "kid2 is limited" fails as kid2 curl -s -m 5 https://example.com
 check "settings survived" grep -q example.com /etc/homeguard/config.json
-rdp_up() { ss -ltnH | grep -q ':3389 '; }
-check "remote desktop listens" soon rdp_up
-systemctl status gnome-remote-desktop --no-pager 2>&1 | tail -8
-check "remote desktop is closed outside Tailscale" fails timeout 4 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3389'
 
 check "uninstall" bash install.sh uninstall
 check "kid2 is free again" as kid2 curl -sf -m 10 -o /dev/null https://example.com
 check "nothing left behind" fails ls /etc/homeguard /usr/local/sbin/homeguard /etc/dconf/db/homeguard
-[ $FAILED = 0 ] || journalctl -u homeguard -u homeguard-proxy -u homeguard-firewall --no-pager | tail -40
-exit $FAILED
+finish
