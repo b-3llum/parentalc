@@ -1,84 +1,181 @@
 <!doctype html><html lang=en><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Homeguard</title><style>
-:root{--bg:#f2f5f3;--card:#fff;--ink:#15211b;--dim:#56675e;--line:#d5dfd9;--go:#1d5c42;--on:#fff;--bad:#a8321f;--soft:#e3ede7}
-@media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19211d;--ink:#e6eee9;--dim:#9aada2;--line:#2e3a34;--go:#7cc9a3;--on:#0d1a13;--bad:#f0907d;--soft:#22302a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:60rem;margin:auto;padding:1.2rem 1rem 4rem}[hidden]{display:none!important}
-h1{font-size:1rem;margin:0;font-weight:600}h2{font-size:1.05rem;margin:0 0 .7rem}
-header{display:flex;justify-content:space-between;color:var(--dim);margin-bottom:1rem;gap:1rem}
-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem}
-.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));align-items:start;margin-top:1rem}
-#big{font-size:clamp(2.2rem,9vw,3.4rem);font-weight:650;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
-#sub{color:var(--dim);margin:.4rem 0 1.1rem}.row{display:flex;gap:.6rem;flex-wrap:wrap}
-button,input{font:inherit;color:inherit;border-radius:9px;border:1px solid var(--line);background:transparent;padding:.55rem .85rem;min-height:44px}
-button{cursor:pointer;font-weight:550}button:hover{background:var(--soft)}button.go{background:var(--go);color:var(--on);border-color:var(--go)}
-button.bad{color:var(--bad)}:focus-visible{outline:3px solid var(--go);outline-offset:2px}
-input,select{min-width:0;width:100%}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:.55rem;min-height:44px;margin-bottom:.6rem}.scroll{max-height:24rem;overflow:auto}ul{list-style:none;margin:0;padding:0}
-li{display:flex;align-items:center;gap:.5rem;padding:.5rem 0;border-top:1px solid var(--line)}li:first-child{border:0}
-li>span{flex:1;overflow-wrap:anywhere}small{color:var(--dim);display:block}.tag{color:var(--go);font-weight:600}
-form.add{display:flex;gap:.5rem;margin-bottom:.6rem}.hours{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1.1rem}.hours label:last-child{grid-column:1/-1}
-.hours b{grid-column:1/-1;font-weight:600}label{color:var(--dim);font-size:.88rem}label input{color:var(--ink);font-size:1rem;margin-top:.2rem}
-li label{display:flex;flex:1;align-items:center;gap:.7rem;color:var(--ink);font-size:1rem;min-height:36px}li input{width:1.2rem;height:1.2rem;min-height:0;margin:0;accent-color:var(--go)}
-#msg{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:9px;max-width:90vw}
-#login{max-width:22rem;margin:18vh auto 0}#login form{display:grid;gap:.7rem}.off{color:var(--bad)}
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name=theme-color content="#f2f5f3" media="(prefers-color-scheme:light)"><meta name=theme-color content="#101613" media="(prefers-color-scheme:dark)">
+<meta name=mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-capable content=yes><title>Homeguard</title><style>
+:root{color-scheme:light dark;--bg:#f2f5f3;--card:#fff;--ink:#15211b;--dim:#52635a;--line:#d5dfd9;--go:#1d5c42;--on:#fff;--bad:#a8321f;--soft:#e3ede7;
+--s1:.5rem;--s2:.75rem;--s3:1rem;--s4:1.5rem;--r:16px;--r2:10px;--small:.875rem}
+@media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19211d;--ink:#e6eee9;--dim:#a3b5ab;--line:#2e3a34;--go:#7cc9a3;--on:#0d1a13;--bad:#f0907d;--soft:#24302a}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
+main{max-width:34rem;margin:auto;padding:calc(var(--s3) + env(safe-area-inset-top)) calc(var(--s3) + env(safe-area-inset-right)) calc(6.5rem + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left))}
+h1,h2,h3,p{margin:0}h1{font-size:1rem;font-weight:600}h2{font-size:1.0625rem;margin-bottom:var(--s2);text-wrap:balance}h3{font-size:var(--small);color:var(--dim);margin:var(--s3) 0 0}p{text-wrap:pretty}
+header{display:flex;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s3);font-size:var(--small)}#health{color:var(--dim);text-align:right}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--s3);margin-bottom:var(--s3)}
+.hint{color:var(--dim);font-size:var(--small)}h2+.hint{margin:-.5rem 0 0}.hint+*{margin-top:var(--s2)!important}
+#big{font-size:clamp(2.6rem,13vw,3.6rem);font-weight:650;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+#sub{color:var(--dim);margin:var(--s1) 0 var(--s3);font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;border-radius:var(--r2);border:1px solid var(--line);background:transparent;padding:.55rem .85rem;min-height:48px;min-width:0}
+input,select{width:100%;background:var(--bg)}::placeholder{color:var(--dim);opacity:1}
+button{cursor:pointer;font-weight:550;touch-action:manipulation;transition:transform .12s ease-out,background-color .15s ease-out,opacity .15s}
+button:active{transform:scale(.97)}button[disabled]{opacity:.5;cursor:default}
+button.go{background:var(--go);color:var(--on);border-color:var(--go)}button.bad{color:var(--bad)}button.sure{background:var(--bad);border-color:var(--bad);color:var(--card)}button.plain{border-color:transparent;color:var(--dim)}
+@media(hover:hover){button:not(.go,.sure,[disabled]):hover{background:var(--soft)}}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.wide{width:100%}.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s1)}.row+.row,.wide+.row,.row+.wide,.wide+.wide{margin-top:var(--s1)}
+.seg{background:var(--bg);border-radius:14px;padding:4px;gap:4px}.seg button{border-color:transparent;padding:.4rem .3rem;font-size:var(--small);min-height:44px}
+.seg [aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--go);font-weight:650}
+#modes [aria-pressed=true].bad{color:var(--bad)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:var(--s1);padding:var(--s1) 0;min-height:48px}li+li{border-top:1px solid var(--line)}
+li>span{flex:1;min-width:0}li.ask{flex-wrap:wrap;justify-content:flex-end}li.ask>span{flex:1 0 9.5rem;max-width:100%}small{color:var(--dim);display:block;font-size:var(--small);font-variant-numeric:tabular-nums}.tag{color:var(--go);font-weight:600}.off{color:var(--bad)!important}
+form.add{display:grid;grid-template-columns:1fr auto;gap:var(--s1)}form.add+ul{margin-top:var(--s1)}
+label{color:var(--dim);font-size:var(--small)}label input,label select{color:var(--ink);font-size:1rem;margin-top:.25rem}
+fieldset{border:0;padding:0;margin:0 0 var(--s3);display:grid;grid-template-columns:1fr 1fr;gap:var(--s1)}legend{padding:0 0 var(--s1);font-weight:600}fieldset label:last-child{grid-column:1/-1}
+.switch{display:flex;flex:1;align-items:center;justify-content:space-between;gap:var(--s3);color:var(--ink);font-size:1rem;min-height:44px;cursor:pointer}
+.switch input{appearance:none;flex:none;width:50px;height:30px;min-height:0;margin:0;padding:0;border-radius:15px;background:var(--line);position:relative;cursor:pointer;transition:background-color .15s ease-out}
+.switch input::before{content:"";position:absolute;inset:2px auto 2px 2px;width:24px;border-radius:12px;background:#fff;transition:transform .18s ease-in-out,width .12s}
+.switch input:checked{background:var(--go)}.switch input:checked::before{transform:translateX(20px)}.switch:active input::before{width:27px}.switch:active input:checked::before{transform:translateX(17px)}
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);z-index:1}
+nav div{max-width:34rem;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav a{display:grid;justify-items:center;gap:2px;padding:.5rem 0 .45rem;font-size:.75rem;font-weight:550;color:var(--dim);text-decoration:none;position:relative;min-height:56px}
+nav a[aria-current]{color:var(--go)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#count{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--bad);color:var(--card);font-size:.75rem;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+#msg{position:fixed;left:var(--s3);right:var(--s3);bottom:calc(5rem + env(safe-area-inset-bottom));max-width:26rem;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);background:var(--ink);color:var(--bg);padding:.4rem .4rem .4rem 1rem;min-height:52px;border-radius:14px;z-index:2;transition:opacity .2s ease-out,transform .2s ease-out;opacity:0;transform:translateY(8px);pointer-events:none}
+#msg.on{opacity:1;transform:none;pointer-events:auto}#msg button{border:0;color:inherit;text-decoration:underline;min-height:44px}
+#lost{border-color:var(--bad);color:var(--bad);font-weight:550}
+#login{margin-top:18vh}#login form{display:grid;gap:var(--s2)}
+#wait{height:14rem;opacity:.6}.scroll{max-height:22rem;overflow:auto;overscroll-behavior:contain}
+.access{display:grid;grid-template-columns:auto 1fr;gap:.25rem var(--s2);margin:0}.access+button{margin-top:var(--s2)}.access dt{color:var(--dim)}.access dd{margin:0;font-family:ui-monospace,monospace;user-select:all}
+@media(prefers-reduced-motion:reduce){*,*::before{transition-property:opacity,background-color!important}button:active{transform:none}}
 </style></head><body><main>
-<section id=login hidden><h2>Homeguard</h2><form><label>Password<input type=password id=pw autocomplete=current-password required></label><button class=go>Sign in</button></form></section>
-<div id=app hidden><header><h1 id=who></h1><span id=health></span></header>
-<section><div id=big></div><p id=sub></p><div class=row>
-<button class=go id=plus>Give 30 min</button><button id=pause></button><button id=lock></button></div></section>
-<div class=grid>
-<section><h2>Blocked and requested</h2><ul id=seen></ul></section>
-<section><h2>Approved websites</h2><form class=add id=add><input id=host aria-label="Website to approve" placeholder="example.com" required><button class=go>Approve</button></form><ul id=sites></ul></section>
-<section><h2>Bundles</h2><ul id=bundles></ul></section>
+<section id=wait aria-label="Loading"></section>
+<section id=login hidden><h2>Sign in to Homeguard</h2><form><label>Password<input type=password id=pw autocomplete=current-password required></label><button class=go>Sign in</button></form></section>
+<div id=app hidden>
+<header><h1 id=who></h1><span id=health></span></header>
+<section id=lost role=alert hidden></section>
+
+<div data-tab=now>
+<section><div id=big></div><p id=sub></p>
+<button class=wide id=lock></button>
+<h3 id=timelabel>Give more time</h3><div class=row style="margin-top:.5rem"><button data-bonus=15>+15 min</button><button data-bonus=30>+30 min</button><button data-bonus=60>+1 hour</button></div>
+<button class="wide plain" id=endbonus hidden>Take back the extra time</button></section>
+<section id=requests hidden><h2>Asked for</h2><ul id=asked></ul></section>
+<section><h2>Internet</h2><div class="row seg" id=modes role=group aria-label="Internet"><button data-mode=off class=bad>Off</button><button data-mode=list>Approved</button><button data-mode=all>All sites</button></div>
+<p class=hint id=nethint style="margin-top:.75rem"></p>
+<div class=row id=howlong hidden><button data-open=15>15 min</button><button data-open=30>30 min</button><button data-open=60>1 hour</button><button data-open=120>2 hours</button></div></section>
+<section><h2>Send a message to the screen</h2><form class=add id=message><input id=text maxlength=300 aria-label="Message" placeholder="Dinner in 10 minutes" autocomplete=off required><button>Send</button></form></section>
+<section><h2>Watch the screen</h2><p class=hint id=watchhint></p><dl class=access id=access hidden></dl><button class=wide id=watch></button></section>
+<section><h2>Computer</h2><p class=hint>Unsaved work is lost with both.</p><div class=row><button class=bad data-sure=logout data-done="Logged out">Log out</button><button class=bad data-sure=poweroff data-done="Shutting down">Shut down</button></div></section>
+</div>
+
+<div data-tab=sites hidden>
+<section><h2>Approve a website</h2><form class=add id=add><input id=host aria-label="Website" placeholder="example.com" inputmode=url autocapitalize=none autocorrect=off spellcheck=false autocomplete=off required><button class=go>Approve</button></form></section>
+<section><h2>Blocked recently</h2><ul id=seen></ul></section>
+<section><h2>Groups of sites</h2><ul id=bundles></ul></section>
+<section><h2>Approved one by one</h2><ul id=sites></ul></section>
+</div>
+
+<div data-tab=activity hidden>
+<section><h2>Websites</h2><select id=day aria-label="Day"></select>
+<div class="row seg" id=filter role=group aria-label="Show" style="margin:.5rem 0"><button data-show=all aria-pressed=true>All</button><button data-show=ok aria-pressed=false>Opened</button><button data-show=no aria-pressed=false>Blocked</button></div>
+<ul id=log><li>Loading</li></ul></section>
+<section><h2>Apps</h2><p class=hint>What is open, installed, or saved in their own folder.</p><button class=wide id=scan>Check now</button><div id=apps></div></section>
+</div>
+
+<div data-tab=settings hidden>
 <section><h2>Hours</h2><form id=hours>
-<div class=hours><b>Monday to Friday</b><label>From<input type=time name=week-start required></label><label>To<input type=time name=week-end required></label><label>Limit (min)<input type=number name=week-cap min=0 max=1440></label></div>
-<div class=hours><b>Weekend</b><label>From<input type=time name=weekend-start required></label><label>To<input type=time name=weekend-end required></label><label>Limit (min)<input type=number name=weekend-cap min=0 max=1440></label></div>
-<p><small>A limit of 0 means no daily limit. Times use that computer's clock.</small></p><button class=go>Save hours</button></form></section>
-<section><h2>Activity</h2><select id=day aria-label="Day"></select><ul id=log class=scroll><li>Loading</li></ul></section>
-<section><h2>Apps</h2><button type=button id=scan>Check now</button><div id=apps class=scroll></div></section>
-<section><h2>Watch the screen</h2><p id=watchinfo></p><button type=button id=watch></button></section>
-<section><h2>Phone notifications</h2><select id=notify aria-label="Phone notifications"><option value=off>Off</option><option value=plain>On, without site names</option><option value=names>On, with site names</option></select><p id=topic><small></small></p></section>
-</div></div></main><div id=msg role=status hidden></div><script>
-const $=i=>document.getElementById(i);let S=null,dirty=false,timer;
-function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,3500)}
+<fieldset><legend>Monday to Friday</legend><label>From<input type=time name=week-start required></label><label>To<input type=time name=week-end required></label><label>Daily limit in minutes (0 for none)<input type=number inputmode=numeric name=week-cap min=0 max=1440></label></fieldset>
+<fieldset><legend>Weekend</legend><label>From<input type=time name=weekend-start required></label><label>To<input type=time name=weekend-end required></label><label>Daily limit in minutes (0 for none)<input type=number inputmode=numeric name=weekend-cap min=0 max=1440></label></fieldset>
+<button class="go wide" id=save disabled>Save hours</button></form></section>
+<section><h2>Phone notifications</h2><p class=hint>For requests and blocked sites. Messages pass through ntfy.sh.</p><select id=notify aria-label="Phone notifications"><option value=off>Off</option><option value=plain>On, without site names</option><option value=names>On, with site names</option></select>
+<div id=topicbox hidden><p class=hint style="margin-top:.75rem">Install the ntfy app and subscribe to this name. Keep it private.</p><dl class=access><dt>Topic</dt><dd id=topic></dd></dl><button class=wide id=testnotify>Send a test</button></div></section>
+<section><h2>This device</h2><button class=wide id=signout>Sign out</button></section>
+</div>
+</div></main>
+<nav id=tabs hidden aria-label="Sections"><div>
+<a href=#now><svg viewBox="0 0 24 24" aria-hidden=true><circle cx=12 cy=12 r=9 /><path d="M12 7v5l3 2"/></svg>Now</a>
+<a href=#sites><svg viewBox="0 0 24 24" aria-hidden=true><circle cx=12 cy=12 r=9 /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Sites</a>
+<a href=#activity><svg viewBox="0 0 24 24" aria-hidden=true><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Activity</a>
+<a href=#settings><svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx=16 cy=7 r=3 /><circle cx=8 cy=17 r=3 /></svg>Settings</a>
+</div></nav>
+<div id=msg role=status><span></span><button hidden>Undo</button></div>
+<script>
+const $=i=>document.getElementById(i),all=q=>document.querySelectorAll(q);
+let S=null,dirty=false,picking=false,rows=[],show='all',timer,lastSeen='',logAt=0;
+const drawn={};
+function say(text,undo){const m=$('msg'),b=m.lastChild;m.firstChild.textContent=text;b.hidden=!undo;b.onclick=()=>{m.classList.remove('on');undo()};
+  m.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>m.classList.remove('on'),undo?6000:3500)}
 async function api(path,body){
-  const r=await fetch(path,body?{method:'POST',headers:{'X-Homeguard':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{});
-  const d=await r.json();if(r.status===401&&path!=='/api/login'){$('app').hidden=true;$('login').hidden=false}
+  let r;try{r=await fetch(path,body?{method:'POST',headers:{'X-Homeguard':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{})}
+  catch(e){throw Object.assign(Error('The computer cannot be reached'),{lost:true})}
+  let d;try{d=await r.json()}catch(e){throw Object.assign(Error('The computer cannot be reached'),{lost:true})}
+  if(r.status===401&&path!=='/api/login')signedOut();
   if(!r.ok)throw Error(d.error);return d}
-async function act(body,done){try{S=await api('/api/act',body);draw();if(done)say(done);return true}catch(e){say(e.message);return false}}
-async function load(){try{S=await api('/api/state');$('login').hidden=true;const first=$('app').hidden;$('app').hidden=false;draw();if(first)log()}catch(e){if(S&&!$('app').hidden)say('The computer is not reachable')}}
+function signedOut(){S=null;for(const k in drawn)delete drawn[k];$('app').hidden=$('tabs').hidden=$('wait').hidden=true;$('login').hidden=false}
+// Runs an action. The button that started it is off until the computer has answered.
+async function act(body,done,undo,b){if(b)b.disabled=true;
+  try{S=await api('/api/act',body);draw();if(done)say(done,undo);return true}catch(e){say(e.message);if(S)draw(true);return false}finally{if(b)b.disabled=false}}
+async function load(){try{const first=!S;S=await api('/api/state');$('login').hidden=$('wait').hidden=$('lost').hidden=true;$('app').hidden=$('tabs').hidden=false;
+    lastSeen=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});draw();if(first)tab()}
+  catch(e){if(!e.lost)return;if(S){$('lost').hidden=false;$('lost').textContent='The computer cannot be reached. It may be off or asleep. Last update: '+lastSeen+'.'}
+    else{$('wait').style.height='auto';$('wait').textContent='The computer cannot be reached. Trying again.'}}}
 const dur=m=>m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';
 function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
-function btn(x,c,f,label){const b=el('button',x,c);b.type='button';b.onclick=f;if(label)b.setAttribute('aria-label',label);return b}
-function fill(id,items,empty){$(id).replaceChildren(...(items.length?items:[el('li',empty)]))}
-function draw(){
+function btn(x,c,f,label){const b=el('button',x,c);b.type='button';b.onclick=()=>f(b);if(label)b.setAttribute('aria-label',label);return b}
+// Redraws a list only when it changed, so a refresh never moves things under your thumb.
+function fill(id,items,make,empty){const key=JSON.stringify(items);if(drawn[id]===key)return;drawn[id]=key;$(id).replaceChildren(...(items.length?items.map(make):[el('li',empty,'hint')]))}
+const approve=(h,b)=>act({op:'allow',host:h},h+' approved',()=>act({op:'deny',host:h.replace(/^www\./,'')},'Approval taken back'),b);
+function ask(e){const l=el('li',null,'ask'),s=el('span',e.host);if(!e.asked)s.append(el('small',e.n===1?'Tried once':'Tried '+e.n+' times'));
+  l.append(s,btn('Hide','plain',b=>act({op:'dismiss',host:e.host},'',null,b),'Hide '+e.host),btn('Approve',e.asked?'go':'',b=>approve(e.host,b),'Approve '+e.host));return l}
+function draw(force){
+  if(force)for(const k in drawn)delete drawn[k];
+  const bad=Object.keys(S.health).filter(k=>!S.health[k]),mode=S.paused?'off':S.open?'all':'list';
   $('who').textContent=S.user+(S.online?' is on the computer':' is not on the computer');
-  const bad=Object.keys(S.health).filter(k=>!S.health[k]);
   $('health').textContent=bad.length?bad.join(' and ')+' not running':'Protection running';$('health').className=bad.length?'off':'';
   $('big').textContent=S.why?'Locked':dur(S.left)+' left';
-  $('sub').textContent=(S.why?S.why+'. ':'')+'Used today: '+dur(S.used)+'. '+(S.paused?'Internet is off. ':'')+'Computer clock: '+S.clock+'.';
-  $('pause').textContent=S.paused?'Turn internet on':'Turn internet off';$('lock').textContent=S.locked?'Unlock':'Lock now';
-  fill('seen',S.seen.map(e=>{const l=el('li'),s=el('span',e.host);
-    s.append(e.asked?el('small','Asked for this','tag'):el('small','Tried '+e.n+' times'));
-    l.append(s,btn('Approve','go',()=>act({op:'allow',host:e.host},e.host+' approved'),'Approve '+e.host),btn('Hide','',()=>act({op:'dismiss',host:e.host}),'Hide '+e.host));return l}),'Nothing waiting.');
-  fill('sites',S.sites.map(h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',()=>act({op:'deny',host:h},h+' removed'),'Remove '+h));return l}),'No single sites yet. Bundles are separate.');
-  fill('bundles',S.bundles.map(b=>{const l=el('li'),a=el('label'),c=el('input');c.type='checkbox';c.checked=b.on;c.onchange=()=>act({op:'bundle',id:b.id,on:c.checked});a.append(c,b.name);l.append(a);return l}),'');
-  $('watch').textContent=S.watch?'Stop watching':'Watch the screen';
-  $('watchinfo').textContent=S.watch&&S.watch.address?'Open '+S.watch.address+' in a remote desktop (RDP) app. User: '+S.watch.user+' Password: '+S.watch.password:'View only. Turns off after an hour. An icon on the PC shows while you are connected.';
-  $('notify').value=S.notify;$('topic').firstChild.textContent=S.notify==='off'?'Tells you when a site is asked for or blocked.':'Install the ntfy app and subscribe to: '+S.topic+' . Keep that name private. Messages pass through ntfy.sh.';
+  $('sub').textContent=(S.why?S.why+'. ':S.extra?'Extra time is running. ':'')+'Used today: '+dur(S.used)+'.';
+  $('lock').textContent=S.locked?'Unlock':'Lock now';$('lock').className='wide go';$('lock').hidden=!!S.why&&!S.locked;
+  $('timelabel').textContent=S.why?(S.locked?'Or unlock for a while':'Unlock for a while'):'Give more time';$('endbonus').hidden=!S.extra;
+  for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',picking?b.dataset.mode==='all':b.dataset.mode===mode);
+  $('howlong').hidden=!picking;
+  $('nethint').textContent=picking?'Open every website for how long? It goes back to approved sites by itself.':S.paused?'No website opens.':S.open?'Every website opens for '+dur(S.open)+' more. Search stays on safe mode.':'Only approved websites open.';
+  const asked=S.seen.filter(e=>e.asked);$('requests').hidden=!asked.length;fill('asked',asked,ask,'');
+  let c=$('count');if(!asked.length)c&&c.remove();else{if(!c){c=el('span');c.id='count';document.querySelector('nav a').append(c)}c.textContent=asked.length;c.setAttribute('aria-label',asked.length+' requests')}
+  fill('seen',S.seen.filter(e=>!e.asked),ask,'Nothing blocked recently.');
+  fill('sites',S.sites,h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',b=>act({op:'deny',host:h},h+' removed',()=>act({op:'allow',host:h},h+' is back'),b),'Remove '+h));return l},'None yet. Groups are listed above.');
+  fill('bundles',S.bundles,b=>{const l=el('li'),a=el('label',null,'switch'),i=el('input');i.type='checkbox';i.checked=b.on;i.onchange=()=>act({op:'bundle',id:b.id,on:i.checked},b.name+(i.checked?' on':' off'));a.append(el('span',b.name),i);l.append(a);return l},'');
+  const w=S.watch&&S.watch.address?S.watch:null;$('watch').textContent=w?'Stop watching':'Start watching';
+  $('watchhint').textContent=w?'Open this in a remote desktop (RDP) app. It turns off after an hour.':'View only. An icon on their screen shows while you are connected.';
+  $('access').hidden=!w;if(w)$('access').replaceChildren(...[['Address',w.address],['User',w.user],['Password',w.password]].flatMap(([k,v])=>[el('dt',k),el('dd',v)]));
+  $('notify').value=S.notify;$('topicbox').hidden=S.notify==='off';$('topic').textContent=S.topic;
   if(!dirty)for(const k of['week','weekend'])for(const f of['start','end','cap'])$('hours').elements[k+'-'+f].value=S[k][f]}
-async function log(day){try{const d=await api('/api/log'+(day?'?day='+day:''));
-  $('day').replaceChildren(...d.days.map(x=>{const o=el('option',x);o.value=x;o.selected=x===d.day;return o}));
-  fill('log',d.rows.map(r=>{const l=el('li'),s=el('span',r.host);s.append(el('small',r.first===r.last?r.first:r.first+' to '+r.last));l.append(s,el('small',r.ok?'Opened':'Blocked',r.ok?'':'off'));return l}),'Nothing recorded yet.')}catch(e){say(e.message)}}
-$('day').onchange=()=>log($('day').value);
-$('scan').onclick=async()=>{$('scan').disabled=true;try{const a=await api('/api/apps');$('apps').replaceChildren(...[['Open now',a.running],['Programs in their own folder',a.own],['Installed',a.installed]].flatMap(([t,x])=>{const u=el('ul');u.append(...(x.length?x:['None']).map(n=>el('li',n)));return[el('h3',t),u]}))}catch(e){say(e.message)}$('scan').disabled=false};
-$('watch').onclick=async()=>{$('watch').disabled=true;await act({op:'watch',on:!S.watch});$('watch').disabled=false};
+function drawLog(){for(const b of all('[data-show]'))b.setAttribute('aria-pressed',b.dataset.show===show);
+  fill('log',rows.filter(r=>show==='all'||r.ok===(show==='ok')),r=>{const l=el('li'),s=el('span',r.host);s.append(el('small',r.first===r.last?r.first:r.first+' to '+r.last));l.append(s,r.ok?el('small','Opened'):el('small','Blocked','off'));return l},'Nothing here for this day.')}
+async function log(day){logAt=Date.now();try{const d=await api('/api/log'+(day?'?day='+encodeURIComponent(day):''));
+  $('day').hidden=!d.days.length;$('day').replaceChildren(...d.days.map(x=>{const o=el('option',new Date(x+'T12:00').toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}));o.value=x;o.selected=x===d.day;return o}));rows=d.rows;drawLog()}catch(e){say(e.message)}}
+function tab(){const t=['sites','activity','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'now';
+  for(const d of all('[data-tab]'))d.hidden=d.dataset.tab!==t;for(const a of all('nav a'))a.hash==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  scrollTo(0,0);if(t==='activity'&&S&&Date.now()-logAt>15000)log($('day').value)}
+addEventListener('hashchange',tab);
+$('lock').onclick=()=>act({op:'lock',on:!S.locked},S.locked?'Unlocked':'Locked',null,$('lock'));
+for(const b of all('[data-bonus]'))b.onclick=()=>act({op:'bonus',min:+b.dataset.bonus},b.textContent.slice(1)+' added',null,b);
+$('endbonus').onclick=()=>act({op:'endbonus'},'Extra time taken back',null,$('endbonus'));
+for(const b of all('[data-mode]'))b.onclick=()=>{const m=b.dataset.mode;if(m==='all'){picking=!picking;return draw()}picking=false;
+  act(m==='off'?{op:'pause',on:true}:{op:'open',min:0},m==='off'?'Internet is off':'Only approved sites open',null,b)};
+for(const b of all('[data-open]'))b.onclick=()=>{picking=false;act({op:'open',min:+b.dataset.open},'All sites are open for '+b.textContent,null,b)};
+// Things that cannot be undone need a second tap.
+for(const b of all('[data-sure]')){const name=b.textContent;let t;const calm=()=>{b.textContent=name;b.classList.remove('sure')};
+  b.onclick=()=>{clearTimeout(t);if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again';t=setTimeout(calm,4000);return}calm();act({op:b.dataset.sure},b.dataset.done,null,b)}}
+$('watch').onclick=()=>{const on=!S.watch;if(on)say('Starting. This can take a few seconds.');act({op:'watch',on},on?'Ready to connect':'Stopped',null,$('watch'))};
+$('message').onsubmit=async e=>{e.preventDefault();if(await act({op:'message',text:$('text').value},'Shown on the screen',null,e.submitter))$('text').value=''};
+$('add').onsubmit=async e=>{e.preventDefault();const h=$('host').value;if(await act({op:'allow',host:h},h+' approved',null,e.submitter))$('host').value=''};
+$('hours').oninput=()=>{dirty=true;$('save').disabled=false};
+$('hours').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,b={op:'hours'};for(const k of['week','weekend'])b[k]={start:f[k+'-start'].value,end:f[k+'-end'].value,cap:f[k+'-cap'].value||0};
+  if(await act(b,'Hours saved',null,$('save'))){dirty=false;$('save').disabled=true;draw()}};
 $('notify').onchange=()=>act({op:'notify',mode:$('notify').value},'Saved');
-$('plus').onclick=()=>act({op:'bonus',min:30},'30 minutes added');
-$('pause').onclick=()=>act({op:'pause',on:!S.paused});$('lock').onclick=()=>act({op:'lock',on:!S.locked});
-$('add').onsubmit=async e=>{e.preventDefault();if(await act({op:'allow',host:$('host').value},'Approved'))$('host').value=''};
-$('hours').oninput=()=>dirty=true;
-$('hours').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,b={op:'hours'};for(const k of['week','weekend'])b[k]={start:f[k+'-start'].value,end:f[k+'-end'].value,cap:f[k+'-cap'].value||0};if(await act(b,'Hours saved')){dirty=false;draw()}};
-$('login').querySelector('form').onsubmit=async e=>{e.preventDefault();try{await api('/api/login',{password:$('pw').value});$('pw').value='';load()}catch(x){say(x.message)}};
-load();setInterval(()=>{if(!$('app').hidden&&!document.hidden)load()},15000);
+$('testnotify').onclick=()=>act({op:'testnotify'},'Sent. Check your phone',null,$('testnotify'));
+$('day').onchange=()=>log($('day').value);for(const b of all('[data-show]'))b.onclick=()=>{show=b.dataset.show;drawLog()};
+$('scan').onclick=async()=>{const b=$('scan');b.disabled=true;b.textContent='Checking';try{const a=await api('/api/apps');$('apps').replaceChildren(...[['Open now',a.running],['Programs in their own folder',a.own],['Installed',a.installed]].flatMap(([t,x])=>{const u=el('ul',null,'scroll');u.append(...(x.length?x:['None']).map(n=>el('li',n)));return[el('h3',t+(x.length?' ('+x.length+')':'')),u]}))}catch(e){say(e.message)}b.disabled=false;b.textContent='Check again'};
+$('signout').onclick=async()=>{try{await api('/api/logout',{});signedOut()}catch(e){say(e.message)}};
+$('login').querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}b.disabled=false};
+load();setInterval(()=>{if($('login').hidden&&!document.hidden)load()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)load()});
 </script></body></html>

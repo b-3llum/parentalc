@@ -14,7 +14,7 @@ soon() { for _ in $(seq 40); do "$@" && return 0; sleep 0.25; done; return 1; } 
 eventually() { soon "$@" || soon "$@" || soon "$@" || soon "$@"; }   # up to 40 s
 expired() { [ "$(getent shadow "$1" | cut -d: -f8)" = 1 ]; }
 has_session() { loginctl list-sessions --no-legend | grep -qw "$1"; }
-login() { systemd-run -q --unit="login-$1-$RANDOM" --uid="$1" -p PAMName=login -p Environment=XDG_SESSION_CLASS=user sleep 600; }
+login() { systemd-run -q --unit="login-$1-$RANDOM" --uid="$1" -p PAMName=login -p Environment=XDG_SESSION_CLASS=user "${2:-sleep}" 600; }
 panel() { curl -sf -b /tmp/jar -c /tmp/jar -H 'X-Homeguard: 1' -d "$2" "http://127.0.0.1:8787/api/$1"; }
 export HG_PASSWORD=integration-pass HG_TAILSCALE=n
 P=http://127.0.0.1:3128
@@ -55,6 +55,7 @@ EOS
   shell_up() { runuser -u kid1 -- env XDG_RUNTIME_DIR="/run/user/$(id -u kid1)" busctl --user status org.gnome.Mutter.RemoteDesktop; }
   check "GNOME session starts" eventually shell_up
   loginctl list-sessions --no-legend
+  check "message on the screen" homeguard message 'Dinner in 10 minutes $(id) <b>&'
   check "watch the screen" homeguard watch
   sed 's/password:.*/password: (hidden)/' /tmp/out | tail -2
   kid_port() { ss -ltnHe | grep -q "uid:$(id -u kid1) "; }
@@ -94,8 +95,32 @@ check "activity log has it" grep -q " A example.com" /var/lib/homeguard-proxy/lo
 check "log is private" fails as kid1 ls /var/lib/homeguard-proxy
 check "GNOME lock cannot be disabled" fails as kid1 env HOME=/home/kid1 dbus-run-session -- sh -c 'gsettings writable org.gnome.desktop.lockdown disable-lock-screen | grep true'
 
+check "open every site for a while" homeguard open 5
+check "another site opens" soon code 200 -x $P https://example.org
+check "but not this PC" fails curl -sf -m 5 -x $P http://127.0.0.1:8787/
+check "close them again" homeguard open 0
+check "it is refused again" fails curl -sf -m 5 -x $P https://example.org
+
+# A real notification, to a random topic that nobody else reads
+panel act '{"op":"notify","mode":"names"}' >/dev/null; sleep 6
+TOPIC=$(sed -n 's/.*"topic": *"\([^"]*\)".*/\1/p' /etc/homeguard/config.json)
+got() { curl -s -m 10 "https://ntfy.sh/$TOPIC/json?poll=1" | grep -q "$1"; }
+check "send a test notification" panel act '{"op":"testnotify"}'
+check "it arrives" soon got "notifications work"
+curl -s -m 5 -o /dev/null -x $P https://blocked-by-homeguard.example.net
+check "a blocked site is reported" eventually got "Tried to open: blocked-by-homeguard.example.net"
+panel act '{"op":"notify","mode":"off"}' >/dev/null
+
 sed -i 's/^{/{"grace": 8,/' /etc/homeguard/config.json
-login kid1; check "kid session starts" soon has_session kid1
+install -o kid1 -m 755 "$(readlink -f "$(command -v gnusleep || command -v sleep)")" /home/kid1/sleep
+printf '[Desktop Entry]\nName=Test Game\n' > /usr/share/applications/test-game.desktop
+login kid1 /home/kid1/sleep; check "kid session starts" soon has_session kid1
+sleep 1; panel_get() { curl -sf -b /tmp/jar "http://127.0.0.1:8787/api/$1"; }
+panel_get apps > /tmp/apps; cut -c1-300 /tmp/apps
+check "app list: running" grep -q '"running":\[[^]]*"/home/kid1/' /tmp/apps
+check "app list: own folder" grep -q '"own":\[[^]]*"sleep"' /tmp/apps
+check "app list: installed" grep -q '"installed":\[[^]]*"Test Game"' /tmp/apps
+check "app list needs signing in" code 401 http://127.0.0.1:8787/api/apps
 START=$(date +%s%N); panel act '{"op":"lock","on":true}' >/dev/null
 check "lock takes effect" soon expired kid1
 echo "      lock took $(( ($(date +%s%N) - START) / 1000000 )) ms"

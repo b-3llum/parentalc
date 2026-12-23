@@ -309,9 +309,28 @@ func newNotices(at int64) *notices {
 	return &notices{start: at, asked: map[string]int64{}, tried: map[string]int64{}}
 }
 
+var ntfy = "https://ntfy.sh/"
+
+// push sends a notification to the parent's phone.
+func push(cfg *config, text string) error {
+	req, err := http.NewRequest("POST", ntfy+cfg.Topic, strings.NewReader(text))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Title", "Homeguard")
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	res.Body.Close()
+	if res.StatusCode >= 300 {
+		return errors.New(res.Status)
+	}
+	return nil
+}
+
 func notifier() {
 	n := newNotices(now().Unix())
-	client := http.Client{Timeout: 10 * time.Second}
 	for ; ; time.Sleep(5 * time.Second) {
 		safely("notification", func() error {
 			cfg, err := readJSON[config](configFile())
@@ -325,20 +344,7 @@ func notifier() {
 			if text == "" {
 				return nil
 			}
-			req, err := http.NewRequest("POST", "https://ntfy.sh/"+cfg.Topic, strings.NewReader(text))
-			if err != nil {
-				return err
-			}
-			req.Header.Set("Title", "Homeguard")
-			res, err := client.Do(req)
-			if err != nil {
-				return err
-			}
-			res.Body.Close()
-			if res.StatusCode >= 300 {
-				return errors.New(res.Status)
-			}
-			return nil
+			return push(&cfg, text)
 		})
 	}
 }

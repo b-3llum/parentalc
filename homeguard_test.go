@@ -268,8 +268,50 @@ func TestActions(t *testing.T) {
 	must(t, act(action{Op: "bundle", ID: "khan"}))
 	must(t, act(action{Op: "pause", On: true}))
 	allow, _ = readJSON[allowList](allowFile())
-	if !reflect.DeepEqual(allow, allowList{true, []string{"example.com"}}) {
+	if !reflect.DeepEqual(allow, allowList{true, []string{"example.com"}, 0}) {
 		t.Errorf("%+v", allow)
+	}
+}
+
+func TestThingsThatHappenOnce(t *testing.T) {
+	f := newFake(t)
+	var input string
+	fakeRun := run
+	run = func(in, name string, args ...string) result {
+		if name == "runuser" {
+			input = in
+		}
+		return fakeRun(in, name, args...)
+	}
+	must(t, act(action{Op: "message", Text: " Dinner $(reboot) <b> "}))
+	if input != "Dinner $(reboot) &lt;b&gt;" || strings.Contains(strings.Join(f.ran, "\n"), "Dinner") {
+		t.Errorf("sent %q", input)
+	}
+	must(t, act(action{Op: "logout"}))
+	must(t, act(action{Op: "poweroff"}))
+	expect(t, f.ran[len(f.ran)-1:], "systemctl poweroff")
+	if !slices.Contains(f.ran, "loginctl terminate-user kid") {
+		t.Error("not logged out")
+	}
+	f.out["loginctl list-sessions"] = ""
+	for _, a := range []action{{Op: "message", Text: "hi"}, {Op: "logout"}, {Op: "testnotify"}} {
+		var friendly userError
+		if err := act(a); !errors.As(err, &friendly) {
+			t.Errorf("%s: %v", a.Op, err)
+		}
+	}
+}
+
+func TestExtraTimeCanBeTakenBack(t *testing.T) {
+	f := newFake(t)
+	f.clock = at("21:30")
+	must(t, act(action{Op: "bonus", Min: 30}))
+	if v, _ := currentView(); v.Left != 30 || !v.Extra {
+		t.Errorf("%+v", v)
+	}
+	must(t, act(action{Op: "endbonus"}))
+	if v, _ := currentView(); v.Left != 0 || v.Extra {
+		t.Errorf("%+v", v)
 	}
 }
 

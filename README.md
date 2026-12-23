@@ -74,22 +74,25 @@ Do this before you leave the PC.
 - [ ] "Unlock" lets them back in
 - [ ] The top of your page says "Protection running"
 
-Then use your kid's account for a while. Sites often need a few helper addresses for images or logins, and those appear under "Blocked and requested" so you can approve them.
+Then use your kid's account for a while. Sites often need a few helper addresses for images or logins, and those appear under "Blocked recently" so you can approve them.
 
 ## Day to day
 
 | You want to | Do this |
 |---|---|
-| Allow a site | Type it under "Approved websites", or tap **Approve** on a request |
-| Allow a group of sites | Tick it under "Bundles" |
-| Give more time | **Give 30 min** |
-| Cut the internet but keep the PC usable | **Turn internet off** |
-| Close the PC now | **Lock now** |
+| Allow a site | Type it under "Sites", or tap **Approve** on a request |
+| Allow a group of sites | Switch it on under "Sites", "Groups of sites" |
+| Give more time | **+15 min**, **+30 min** or **+1 hour**. **Take back the extra time** cancels it |
+| Open every website for a while | Internet, **All sites**, then pick how long. It ends by itself |
+| Cut the internet but keep the PC usable | Internet, **Off** |
+| Lock the PC now | **Lock now** |
+| Say something on their screen | **Send a message to the screen** |
+| End their session or turn the PC off | **Log out** or **Shut down**, then tap again |
 | See sites opened or blocked | "Activity", then pick a day |
-| See which apps are open or installed | "Apps", then **Check now** |
-| Get told about requests and blocked sites | "Phone notifications", then subscribe in the [ntfy](https://ntfy.sh) app |
-| See the screen live | **Watch the screen**, then open the address in an RDP app |
-| Change the hours or set a daily limit | "Hours", then **Save hours** |
+| See which apps are open or installed | "Activity", "Apps", then **Check now** |
+| Get told about requests and blocked sites | "Settings", "Phone notifications", then subscribe in the [ntfy](https://ntfy.sh) app and tap **Send a test** |
+| See the screen live | "Watch the screen", **Start watching**, then open the address in an RDP app |
+| Change the hours or set a daily limit | "Settings", then **Save hours** |
 
 Approving `example.com` also approves everything under it, like `games.example.com`.
 
@@ -111,9 +114,9 @@ All of this goes through Tailscale. Nothing is opened to the internet or your ho
 
 **No site opens in your kid's account, even approved ones.** In their account, go to **Settings > Network > Proxy**, choose **Manual**, and set both HTTP and HTTPS to `127.0.0.1`, port `3128`.
 
-**An approved site looks broken.** Approve the related addresses under "Blocked and requested", then reload.
+**An approved site looks broken.** Approve the related addresses under "Blocked recently", then reload.
 
-**PowerPoint, Word or OneDrive gets stuck loading.** Tick **Microsoft 365** under "Bundles". Approving `cloud.microsoft` alone is not enough. The bundle also opens Outlook, Teams and Microsoft's Copilot chat, which share those addresses.
+**PowerPoint, Word or OneDrive gets stuck loading.** Switch on **Microsoft 365** under "Sites", "Groups of sites". Approving `cloud.microsoft` alone is not enough. The bundle also opens Outlook, Teams and Microsoft's Copilot chat, which share those addresses.
 
 **Everything is slow.** From your admin account, compare these two times. If only the second is slow, the filter is the cause:
 

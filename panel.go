@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"maps"
@@ -79,6 +80,8 @@ type view struct {
 	Notify  string          `json:"notify"`
 	Topic   string          `json:"topic"`
 	Watch   *watching       `json:"watch"`
+	Open    int             `json:"open"`  // minutes left with every site allowed
+	Extra   bool            `json:"extra"` // extra time is running
 	Clock   string          `json:"clock"`
 }
 
@@ -89,6 +92,8 @@ func currentView() (v view, err error) {
 		v = view{User: cfg.User, Paused: cfg.Paused, Locked: st.Locked, Left: int(max(0, math.Round(left))), Why: why,
 			Used: int(math.Round(st.Used / 60)), Week: cfg.Week, Weekend: cfg.Weekend, Sites: append([]string{}, cfg.Sites...),
 			Seen: []seenRow{}, Notify: cfg.Notify, Topic: cfg.Topic, Clock: at.Format("Mon 15:04")}
+		v.Open = int(math.Ceil(max(0, st.OpenUntil-unix(at)) / 60))
+		v.Extra = !st.Locked && st.Until > unix(at)
 		slices.Sort(v.Sites)
 		if v.Notify == "" {
 			v.Notify = "off"
@@ -168,16 +173,20 @@ type action struct {
 	Host    string   `json:"host"`
 	ID      string   `json:"id"`
 	Mode    string   `json:"mode"`
+	Text    string   `json:"text"`
 	Week    newHours `json:"week"`
 	Weekend newHours `json:"weekend"`
 }
 
 func act(a action) error {
-	if a.Op == "watch" {
+	switch a.Op {
+	case "watch":
 		if a.On {
 			return watchStart()
 		}
 		return watchStop()
+	case "message", "logout", "poweroff", "testnotify":
+		return a.once()
 	}
 	err := withStore(func(cfg *config, st *state) error { return a.apply(cfg, st) })
 	if err != nil {
@@ -186,14 +195,68 @@ func act(a action) error {
 	return os.WriteFile(wakeFile(), []byte(now().String()), 0o600) // act now instead of at the next tick
 }
 
+// once does the things that happen right away and leave no setting behind.
+func (a action) once() error {
+	cfg, err := readJSON[config](configFile())
+	if err != nil {
+		return err
+	}
+	switch a.Op {
+	case "testnotify":
+		if cfg.Topic == "" || cfg.Notify == "" || cfg.Notify == "off" {
+			return userError("Turn notifications on first")
+		}
+		if err := push(&cfg, "Test: notifications work."); err != nil {
+			fmt.Fprintln(os.Stderr, "notification failed:", err)
+			return userError("ntfy.sh did not accept the message. Try again in a minute")
+		}
+		return nil
+	case "poweroff":
+		if r := run("", "systemctl", "poweroff"); !r.ok {
+			return errors.New(r.err)
+		}
+		return nil
+	}
+	if len(sessions(cfg.User)) == 0 {
+		return userError("Nobody is logged in to that account")
+	}
+	if a.Op == "logout" {
+		if r := run("", "loginctl", "terminate-user", cfg.User); !r.ok {
+			return errors.New(r.err)
+		}
+		return nil
+	}
+	text := strings.TrimSpace(a.Text)
+	if text == "" || len([]rune(text)) > 300 {
+		return userError("Write a message of up to 300 characters")
+	}
+	// The text goes in through stdin, so nothing in it can be taken for a command.
+	if r := cfg.asUser(html.EscapeString(text), `notify-send -u critical -- "Message from your parent" "$(cat)"`); !r.ok {
+		fmt.Fprintln(os.Stderr, "message failed:", r.err)
+		return userError("The message could not be shown")
+	}
+	return nil
+}
+
 func (a action) apply(cfg *config, st *state) (err error) {
 	switch a.Op {
 	case "pause":
 		cfg.Paused = a.On
+		st.OpenUntil = 0
+	case "open": // every site, for a while
+		if a.Min < 0 || a.Min > 240 {
+			return userError("Between 1 and 240 minutes")
+		}
+		cfg.Paused, st.OpenUntil = false, 0
+		if a.Min > 0 {
+			st.OpenUntil = unix(now()) + float64(a.Min)*60
+		}
+	case "endbonus":
+		st.Until = 0
 	case "lock":
 		st.Locked = a.On
 		if a.On {
-			st.Until = 0
+			st.Until, st.OpenUntil = 0, 0
 		}
 	case "bonus":
 		if a.Min < 1 || a.Min > 240 {
@@ -357,6 +420,14 @@ func (p *panel) handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/login", p.login)
 	private("GET /api/state", showView)
+	private("POST /api/logout", func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("hg"); err == nil {
+			p.mu.Lock()
+			delete(p.tokens, c.Value)
+			p.mu.Unlock()
+		}
+		reply(w, http.StatusOK, map[string]bool{"ok": true})
+	})
 	private("POST /api/act", func(w http.ResponseWriter, r *http.Request) {
 		var a action
 		if json.NewDecoder(r.Body).Decode(&a) != nil {

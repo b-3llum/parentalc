@@ -82,7 +82,8 @@ type state struct {
 	Used        float64          `json:"used"` // seconds today
 	Warned      []int            `json:"warned"`
 	Locked      bool             `json:"locked"`
-	Until       float64          `json:"until"` // extra time ends
+	Until       float64          `json:"until"`                // extra time ends
+	OpenUntil   float64          `json:"open_until,omitempty"` // every site is allowed until then
 	Expired     *bool            `json:"expired,omitempty"`
 	LockedSince float64          `json:"locked_since,omitempty"`
 	Dismissed   map[string]int64 `json:"dismissed,omitempty"`
@@ -97,8 +98,9 @@ type seenSite struct {
 }
 
 type allowList struct {
-	Paused bool     `json:"paused"`
-	Rules  []string `json:"rules"`
+	Paused    bool     `json:"paused"`
+	Rules     []string `json:"rules"`
+	OpenUntil int64    `json:"open_until,omitempty"`
 }
 
 func readJSON[T any](path string) (T, error) {
@@ -182,16 +184,19 @@ func withStore(fn func(*config, *state) error) error {
 	if after, _ := json.Marshal(st); !bytes.Equal(after, stBefore) {
 		err = errors.Join(err, writeJSON(stateFile(), st, 0o600))
 	}
-	return errors.Join(err, publish(&cfg))
+	return errors.Join(err, publish(&cfg, &st))
 }
 
 // publish tells the filter what is allowed. The filter cannot read the config itself.
-func publish(cfg *config) error {
+func publish(cfg *config, st *state) error {
 	rules := cfg.rules()
 	slices.Sort(rules)
-	want := allowList{cfg.Paused, slices.Compact(rules)}
+	want := allowList{cfg.Paused, slices.Compact(rules), int64(st.OpenUntil)}
+	if want.OpenUntil <= now().Unix() {
+		want.OpenUntil = 0
+	}
 	have, err := readJSON[allowList](allowFile())
-	if err == nil && have.Paused == want.Paused && slices.Equal(have.Rules, want.Rules) {
+	if err == nil && have.Paused == want.Paused && have.OpenUntil == want.OpenUntil && slices.Equal(have.Rules, want.Rules) {
 		return nil
 	}
 	return writeJSON(allowFile(), want, 0o644)

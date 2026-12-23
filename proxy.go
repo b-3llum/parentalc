@@ -113,6 +113,10 @@ func (p *proxy) reload() {
 	info, err := os.Stat(allowFile())
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.allow.OpenUntil != 0 && now().Unix() >= p.allow.OpenUntil {
+		p.allow.OpenUntil = 0
+		p.cutLocked()
+	}
 	if err == nil && info.ModTime().Equal(p.stamp) {
 		return
 	}
@@ -124,6 +128,11 @@ func (p *proxy) reload() {
 		p.stamp = info.ModTime()
 	}
 	p.allow = allow
+	p.cutLocked()
+}
+
+// cutLocked closes connections to sites that are no longer allowed.
+func (p *proxy) cutLocked() {
 	for c, host := range p.open {
 		if !p.okLocked(host) {
 			c.Close()
@@ -132,7 +141,11 @@ func (p *proxy) reload() {
 	}
 }
 
-func (p *proxy) okLocked(host string) bool { return !p.allow.Paused && matches(host, p.allow.Rules) }
+func (p *proxy) okLocked(host string) bool {
+	return !p.allow.Paused && (matches(host, p.allow.Rules) || p.openLocked() && validHost(host))
+}
+
+func (p *proxy) openLocked() bool { return now().Unix() < p.allow.OpenUntil }
 
 func (p *proxy) ok(host string) bool {
 	p.mu.Lock()
@@ -405,10 +418,14 @@ func (p *proxy) page(w http.ResponseWriter, code int, msg string) {
 	var data struct {
 		Msg    string
 		Paused bool
+		Open   string
 		Rows   []row
 	}
 	p.mu.Lock()
 	data.Msg, data.Paused = msg, p.allow.Paused
+	if p.openLocked() {
+		data.Open = time.Unix(p.allow.OpenUntil, 0).Format("15:04")
+	}
 	for _, h := range slices.SortedFunc(maps.Keys(p.seen), func(a, b string) int { return int(p.seen[b].T - p.seen[a].T) }) {
 		if len(data.Rows) < 8 && !matches(h, p.allow.Rules) {
 			data.Rows = append(data.Rows, row{h, p.seen[h].Asked > 0})

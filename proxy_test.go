@@ -98,7 +98,7 @@ func (r *rig) received() string {
 
 func newRig(t *testing.T) *rig {
 	newFake(t)
-	must(t, writeJSON(allowFile(), allowList{false, []string{"example.com"}}, 0o644))
+	must(t, writeJSON(allowFile(), allowList{Rules: []string{"example.com"}}, 0o644))
 	r := &rig{proxy: newProxy(), t: t}
 	r.dialer = r
 	var err error
@@ -256,12 +256,48 @@ func TestSayingNoCutsOpenConnections(t *testing.T) {
 	must(t, err)
 	c.Write(hello("example.com"))
 	io.ReadFull(br, make([]byte, 5))
-	must(t, writeJSON(allowFile(), allowList{true, []string{"example.com"}}, 0o644))
+	must(t, writeJSON(allowFile(), allowList{Paused: true, Rules: []string{"example.com"}}, 0o644))
 	r.reload()
 	start := time.Now()
 	c.(*net.TCPConn).CloseWrite()
 	if _, err := br.ReadByte(); err != io.EOF || time.Since(start) > time.Second {
 		t.Error("still open:", err)
+	}
+}
+
+func TestEverySiteForAWhile(t *testing.T) {
+	r := newRig(t)
+	start := at("12:00")
+	set := func(clock time.Time) {
+		r.wait()
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.proxy.mu.Lock()
+		defer r.proxy.mu.Unlock()
+		now = func() time.Time { return clock }
+	}
+	must(t, act(action{Op: "open", Min: 30}))
+	if code, back := r.connect("anything.net:443", hello("anything.net")); code != 200 || back != "reply" {
+		t.Errorf("not open: %d %q", code, back)
+	}
+	for _, target := range []string{"1.1.1.1:443", "localhost:443", "anything.net:22"} {
+		if code, _ := r.connect(target); code != 403 {
+			t.Errorf("%s: %d", target, code)
+		}
+	}
+	set(start.Add(30 * time.Minute)) // it ends by itself, even if the agent is not running
+	if code, _ := r.connect("anything.net:443"); code != 403 {
+		t.Error("still open after 30 minutes")
+	}
+	set(start)
+	must(t, act(action{Op: "open", Min: 30}))
+	must(t, act(action{Op: "pause", On: true}))
+	if code, _ := r.connect("example.com:443"); code != 403 {
+		t.Error("turning the internet off must win")
+	}
+	must(t, act(action{Op: "pause"}))
+	if code, _ := r.connect("anything.net:443"); code != 403 {
+		t.Error("turning it back on must not reopen every site")
 	}
 }
 

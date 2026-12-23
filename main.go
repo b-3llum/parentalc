@@ -16,6 +16,7 @@ const help = `Homeguard: allowlist internet filter and screen hours for one Ubun
 
   homeguard status | pause | resume | lock | unlock | bonus [MIN]
   homeguard allow SITE | deny SITE | passwd
+  homeguard open MIN | message TEXT | logout | testnotify
   homeguard watch | unwatch | desktop on|off
 
 Used by the installer and the services:
@@ -101,7 +102,8 @@ func initialize(name string) error {
 	if err := writeJSON(configFile(), cfg, 0o600); err != nil {
 		return err
 	}
-	return publish(&cfg)
+	st, _ := readJSON[state](stateFile())
+	return publish(&cfg, &st)
 }
 
 func status() error {
@@ -159,6 +161,16 @@ func command(cmd string, args []string) error {
 			return errors.New("the minutes must be a number")
 		}
 		return then(action{Op: "bonus", Min: number(m)})
+	case "open":
+		m, err := strconv.Atoi(arg)
+		if err != nil {
+			return errors.New("the minutes must be a number (0 to stop)")
+		}
+		return then(action{Op: "open", Min: number(m)})
+	case "message":
+		return act(action{Op: cmd, Text: strings.Join(args, " ")})
+	case "logout", "testnotify":
+		return act(action{Op: cmd})
 	case "allow", "deny":
 		if arg != "" {
 			return then(action{Op: cmd, Host: arg})
