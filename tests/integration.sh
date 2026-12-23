@@ -68,7 +68,14 @@ EOS
   finish
 fi
 
+if [ -d /tmp/python-version ]; then   # update from the Python version: settings and password must carry over
+  check "install the old Python version" bash /tmp/python-version/install.sh kid1
+  homeguard allow kept.example.org >/dev/null
+fi
 check "install" bash install.sh kid1
+check "old settings survived" grep -q kept.example.org /etc/homeguard/config.json
+check "it is the Go version" fails grep -q python /usr/local/sbin/homeguard
+echo "      memory: $(for s in homeguard homeguard-proxy; do ps -o rss= -p "$(systemctl show -P MainPID $s)"; done | xargs) KB"
 for s in homeguard homeguard-proxy homeguard-firewall; do check "$s is running" systemctl is-active $s; done
 check "kid cannot go direct" fails as kid1 curl -s -m 5 https://example.com
 check "kid cannot use IP addresses" fails as kid1 curl -s -m 5 -k https://1.1.1.1

@@ -1,0 +1,84 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Homeguard</title><style>
+:root{--bg:#f2f5f3;--card:#fff;--ink:#15211b;--dim:#56675e;--line:#d5dfd9;--go:#1d5c42;--on:#fff;--bad:#a8321f;--soft:#e3ede7}
+@media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19211d;--ink:#e6eee9;--dim:#9aada2;--line:#2e3a34;--go:#7cc9a3;--on:#0d1a13;--bad:#f0907d;--soft:#22302a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:60rem;margin:auto;padding:1.2rem 1rem 4rem}[hidden]{display:none!important}
+h1{font-size:1rem;margin:0;font-weight:600}h2{font-size:1.05rem;margin:0 0 .7rem}
+header{display:flex;justify-content:space-between;color:var(--dim);margin-bottom:1rem;gap:1rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));align-items:start;margin-top:1rem}
+#big{font-size:clamp(2.2rem,9vw,3.4rem);font-weight:650;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+#sub{color:var(--dim);margin:.4rem 0 1.1rem}.row{display:flex;gap:.6rem;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;border-radius:9px;border:1px solid var(--line);background:transparent;padding:.55rem .85rem;min-height:44px}
+button{cursor:pointer;font-weight:550}button:hover{background:var(--soft)}button.go{background:var(--go);color:var(--on);border-color:var(--go)}
+button.bad{color:var(--bad)}:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+input,select{min-width:0;width:100%}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:.55rem;min-height:44px;margin-bottom:.6rem}.scroll{max-height:24rem;overflow:auto}ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:.5rem;padding:.5rem 0;border-top:1px solid var(--line)}li:first-child{border:0}
+li>span{flex:1;overflow-wrap:anywhere}small{color:var(--dim);display:block}.tag{color:var(--go);font-weight:600}
+form.add{display:flex;gap:.5rem;margin-bottom:.6rem}.hours{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1.1rem}.hours label:last-child{grid-column:1/-1}
+.hours b{grid-column:1/-1;font-weight:600}label{color:var(--dim);font-size:.88rem}label input{color:var(--ink);font-size:1rem;margin-top:.2rem}
+li label{display:flex;flex:1;align-items:center;gap:.7rem;color:var(--ink);font-size:1rem;min-height:36px}li input{width:1.2rem;height:1.2rem;min-height:0;margin:0;accent-color:var(--go)}
+#msg{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:9px;max-width:90vw}
+#login{max-width:22rem;margin:18vh auto 0}#login form{display:grid;gap:.7rem}.off{color:var(--bad)}
+</style></head><body><main>
+<section id=login hidden><h2>Homeguard</h2><form><label>Password<input type=password id=pw autocomplete=current-password required></label><button class=go>Sign in</button></form></section>
+<div id=app hidden><header><h1 id=who></h1><span id=health></span></header>
+<section><div id=big></div><p id=sub></p><div class=row>
+<button class=go id=plus>Give 30 min</button><button id=pause></button><button id=lock></button></div></section>
+<div class=grid>
+<section><h2>Blocked and requested</h2><ul id=seen></ul></section>
+<section><h2>Approved websites</h2><form class=add id=add><input id=host aria-label="Website to approve" placeholder="example.com" required><button class=go>Approve</button></form><ul id=sites></ul></section>
+<section><h2>Bundles</h2><ul id=bundles></ul></section>
+<section><h2>Hours</h2><form id=hours>
+<div class=hours><b>Monday to Friday</b><label>From<input type=time name=week-start required></label><label>To<input type=time name=week-end required></label><label>Limit (min)<input type=number name=week-cap min=0 max=1440></label></div>
+<div class=hours><b>Weekend</b><label>From<input type=time name=weekend-start required></label><label>To<input type=time name=weekend-end required></label><label>Limit (min)<input type=number name=weekend-cap min=0 max=1440></label></div>
+<p><small>A limit of 0 means no daily limit. Times use that computer's clock.</small></p><button class=go>Save hours</button></form></section>
+<section><h2>Activity</h2><select id=day aria-label="Day"></select><ul id=log class=scroll><li>Loading</li></ul></section>
+<section><h2>Apps</h2><button type=button id=scan>Check now</button><div id=apps class=scroll></div></section>
+<section><h2>Watch the screen</h2><p id=watchinfo></p><button type=button id=watch></button></section>
+<section><h2>Phone notifications</h2><select id=notify aria-label="Phone notifications"><option value=off>Off</option><option value=plain>On, without site names</option><option value=names>On, with site names</option></select><p id=topic><small></small></p></section>
+</div></div></main><div id=msg role=status hidden></div><script>
+const $=i=>document.getElementById(i);let S=null,dirty=false,timer;
+function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,3500)}
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'X-Homeguard':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const d=await r.json();if(r.status===401&&path!=='/api/login'){$('app').hidden=true;$('login').hidden=false}
+  if(!r.ok)throw Error(d.error);return d}
+async function act(body,done){try{S=await api('/api/act',body);draw();if(done)say(done);return true}catch(e){say(e.message);return false}}
+async function load(){try{S=await api('/api/state');$('login').hidden=true;const first=$('app').hidden;$('app').hidden=false;draw();if(first)log()}catch(e){if(S&&!$('app').hidden)say('The computer is not reachable')}}
+const dur=m=>m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';
+function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+function btn(x,c,f,label){const b=el('button',x,c);b.type='button';b.onclick=f;if(label)b.setAttribute('aria-label',label);return b}
+function fill(id,items,empty){$(id).replaceChildren(...(items.length?items:[el('li',empty)]))}
+function draw(){
+  $('who').textContent=S.user+(S.online?' is on the computer':' is not on the computer');
+  const bad=Object.keys(S.health).filter(k=>!S.health[k]);
+  $('health').textContent=bad.length?bad.join(' and ')+' not running':'Protection running';$('health').className=bad.length?'off':'';
+  $('big').textContent=S.why?'Locked':dur(S.left)+' left';
+  $('sub').textContent=(S.why?S.why+'. ':'')+'Used today: '+dur(S.used)+'. '+(S.paused?'Internet is off. ':'')+'Computer clock: '+S.clock+'.';
+  $('pause').textContent=S.paused?'Turn internet on':'Turn internet off';$('lock').textContent=S.locked?'Unlock':'Lock now';
+  fill('seen',S.seen.map(e=>{const l=el('li'),s=el('span',e.host);
+    s.append(e.asked?el('small','Asked for this','tag'):el('small','Tried '+e.n+' times'));
+    l.append(s,btn('Approve','go',()=>act({op:'allow',host:e.host},e.host+' approved'),'Approve '+e.host),btn('Hide','',()=>act({op:'dismiss',host:e.host}),'Hide '+e.host));return l}),'Nothing waiting.');
+  fill('sites',S.sites.map(h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',()=>act({op:'deny',host:h},h+' removed'),'Remove '+h));return l}),'No single sites yet. Bundles are separate.');
+  fill('bundles',S.bundles.map(b=>{const l=el('li'),a=el('label'),c=el('input');c.type='checkbox';c.checked=b.on;c.onchange=()=>act({op:'bundle',id:b.id,on:c.checked});a.append(c,b.name);l.append(a);return l}),'');
+  $('watch').textContent=S.watch?'Stop watching':'Watch the screen';
+  $('watchinfo').textContent=S.watch&&S.watch.address?'Open '+S.watch.address+' in a remote desktop (RDP) app. User: '+S.watch.user+' Password: '+S.watch.password:'View only. Turns off after an hour. An icon on the PC shows while you are connected.';
+  $('notify').value=S.notify;$('topic').firstChild.textContent=S.notify==='off'?'Tells you when a site is asked for or blocked.':'Install the ntfy app and subscribe to: '+S.topic+' . Keep that name private. Messages pass through ntfy.sh.';
+  if(!dirty)for(const k of['week','weekend'])for(const f of['start','end','cap'])$('hours').elements[k+'-'+f].value=S[k][f]}
+async function log(day){try{const d=await api('/api/log'+(day?'?day='+day:''));
+  $('day').replaceChildren(...d.days.map(x=>{const o=el('option',x);o.value=x;o.selected=x===d.day;return o}));
+  fill('log',d.rows.map(r=>{const l=el('li'),s=el('span',r.host);s.append(el('small',r.first===r.last?r.first:r.first+' to '+r.last));l.append(s,el('small',r.ok?'Opened':'Blocked',r.ok?'':'off'));return l}),'Nothing recorded yet.')}catch(e){say(e.message)}}
+$('day').onchange=()=>log($('day').value);
+$('scan').onclick=async()=>{$('scan').disabled=true;try{const a=await api('/api/apps');$('apps').replaceChildren(...[['Open now',a.running],['Programs in their own folder',a.own],['Installed',a.installed]].flatMap(([t,x])=>{const u=el('ul');u.append(...(x.length?x:['None']).map(n=>el('li',n)));return[el('h3',t),u]}))}catch(e){say(e.message)}$('scan').disabled=false};
+$('watch').onclick=async()=>{$('watch').disabled=true;await act({op:'watch',on:!S.watch});$('watch').disabled=false};
+$('notify').onchange=()=>act({op:'notify',mode:$('notify').value},'Saved');
+$('plus').onclick=()=>act({op:'bonus',min:30},'30 minutes added');
+$('pause').onclick=()=>act({op:'pause',on:!S.paused});$('lock').onclick=()=>act({op:'lock',on:!S.locked});
+$('add').onsubmit=async e=>{e.preventDefault();if(await act({op:'allow',host:$('host').value},'Approved'))$('host').value=''};
+$('hours').oninput=()=>dirty=true;
+$('hours').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,b={op:'hours'};for(const k of['week','weekend'])b[k]={start:f[k+'-start'].value,end:f[k+'-end'].value,cap:f[k+'-cap'].value||0};if(await act(b,'Hours saved')){dirty=false;draw()}};
+$('login').querySelector('form').onsubmit=async e=>{e.preventDefault();try{await api('/api/login',{password:$('pw').value});$('pw').value='';load()}catch(x){say(x.message)}};
+load();setInterval(()=>{if(!$('app').hidden&&!document.hidden)load()},15000);
+</script></body></html>

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Homeguard installer. Run from the admin account, next to homeguard.py:
+# Homeguard installer. Run from the admin account, in the project folder:
 #   sudo bash install.sh             install or update
 #   sudo bash install.sh uninstall   remove everything
 set -euo pipefail
 
-LIB=/usr/local/lib/homeguard
+BIN=/usr/local/sbin/homeguard
+OLD_LIB=/usr/local/lib/homeguard   # where the Python version lived
 UNITS=/etc/systemd/system
 DCONF=/etc/dconf
 say() { printf '\n== %s\n' "$*"; }
@@ -66,7 +67,7 @@ remove_desktop() {
 as_kid() { runuser -u "$KID" -- env HOME="$KID_HOME" "$@"; }
 
 configured_user() {
-  python3 -c 'import json;print(json.load(open("/etc/homeguard/config.json"))["user"])' 2>/dev/null || true
+  sed -n 's/.*"user": *"\([^"]*\)".*/\1/p' /etc/homeguard/config.json 2>/dev/null | head -1 || true
 }
 
 # Undo everything done to an account. Does nothing if the account is gone.
@@ -77,18 +78,6 @@ release() {
   chage -E -1 "$KID"
   as_kid rm -f "$KID_HOME/.config/environment.d/homeguard.conf" || true
   as_kid dbus-run-session -- gsettings set org.gnome.system.proxy mode none || true
-}
-
-# Remove the panel from Tailscale Serve, leaving anything else served from this PC alone
-unserve() {
-  command -v tailscale >/dev/null || return 0
-  tailscale serve status --json 2>/dev/null | python3 -c '
-import json, sys
-web = json.load(sys.stdin).get("Web") or {}
-sys.exit(not any(host.endswith(":443") and site["Handlers"].get("/", {}).get("Proxy") == "http://127.0.0.1:8787"
-                 for host, site in web.items()))' 2>/dev/null || return 0
-  tailscale serve --https=443 --set-path=/ off \
-    || echo "Could not remove the panel from Tailscale. Run: sudo tailscale serve --https=443 --set-path=/ off"
 }
 
 if [ "${1:-}" = uninstall ]; then
@@ -102,8 +91,8 @@ if [ "${1:-}" = uninstall ]; then
   [ -z "$KID" ] || release "$KID"
   [ ! -f "$DCONF/profile/user" ] || sed -i '/^system-db:homeguard$/d' "$DCONF/profile/user"
   rm -rf "$DCONF/db/homeguard.d" "$DCONF/db/homeguard"
-  unserve
-  rm -rf "$LIB" /etc/homeguard /var/lib/homeguard /var/lib/homeguard-proxy
+  [ ! -x "$BIN" ] || "$BIN" unserve || true
+  rm -rf "$OLD_LIB" /etc/homeguard /var/lib/homeguard /var/lib/homeguard-proxy
   rm -f /usr/local/sbin/homeguard /usr/share/applications/homeguard-ask.desktop \
         "$UNITS"/homeguard.service "$UNITS"/homeguard-proxy.service "$UNITS"/homeguard-firewall.service
   userdel homeguard-proxy 2>/dev/null || true
@@ -113,7 +102,7 @@ if [ "${1:-}" = uninstall ]; then
 fi
 
 SRC=$(cd "$(dirname "$0")" && pwd)
-[ -f "$SRC/homeguard.py" ] || die "homeguard.py must be in the same folder as install.sh"
+[ -f "$SRC/go.mod" ] || [ -f "$SRC/homeguard" ] || die "run this from the full project folder"
 
 say "Which account is the limited one?"
 awk -F: '$3>=1000 && $3<60000 {print "  " $1}' /etc/passwd
@@ -131,18 +120,24 @@ KID_HOME=$(getent passwd "$KID" | cut -d: -f6)
 
 say "Installing packages"
 apt-get update -q
-apt-get install -y -q python3 nftables libnotify-bin curl dbus-daemon libglib2.0-bin dconf-cli openssl iproute2
+apt-get install -y -q nftables ca-certificates libnotify-bin curl dbus-daemon libglib2.0-bin dconf-cli openssl iproute2
 
 say "Installing the agent"
 id homeguard-proxy >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin homeguard-proxy
-install -d -m 755 "$LIB" /etc/homeguard
+install -d -m 755 /etc/homeguard
 install -d -m 700 /var/lib/homeguard
-install -m 755 "$SRC/homeguard.py" "$LIB/homeguard.py"
-cat > /usr/local/sbin/homeguard <<EOF
-#!/bin/sh
-exec /usr/bin/python3 -I $LIB/homeguard.py "\$@"
-EOF
-chmod 755 /usr/local/sbin/homeguard
+if [ -f "$SRC/homeguard" ]; then
+  install -m 755 "$SRC/homeguard" "$BIN"   # already built
+else
+  command -v go >/dev/null || apt-get install -y -q --no-install-recommends golang-go
+  echo "Building. This can take a few minutes on a slow PC."
+  BUILD=$(mktemp -d)
+  trap 'rm -rf "$BUILD"' EXIT
+  (cd "$SRC" && env HOME="$BUILD" GOPATH="$BUILD/go" GOCACHE="$BUILD/cache" GOFLAGS=-modcacherw GOTOOLCHAIN=local \
+    CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$BUILD/homeguard" .) || die "the build failed"
+  install -m 755 "$BUILD/homeguard" "$BIN"
+fi
+rm -rf "$OLD_LIB"
 OLD_KID=$(configured_user)
 /usr/local/sbin/homeguard init "$KID"
 if [ -n "$OLD_KID" ] && [ "$OLD_KID" != "$KID" ]; then

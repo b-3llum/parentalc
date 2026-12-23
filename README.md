@@ -11,7 +11,7 @@ Parental controls for a kid's Ubuntu PC that you can manage from your phone.
 
 It does not read messages, record keys, save screenshots, or see which pages are opened inside a site. Tell your kid it's there and why. Their "Ask for a website" page also says that site names and apps are visible to you.
 
-> **Status:** early version. The filter, firewall, hours and web page passed tests on a test machine. The installer and the screen lock have not been confirmed on a real Ubuntu desktop yet, so stay near the PC the first time you set it up.
+> **Status:** early version. Every change is installed and tested automatically on Ubuntu 26.04, including the filter, firewall, lock and remote desktop. Stay near the PC the first time you set it up.
 
 Inside the PC, the program is called `homeguard`. That's the name you'll see in commands.
 
@@ -148,7 +148,7 @@ sudo bash install.sh uninstall
 ## Run the tests
 
 ```
-python3 -m unittest discover tests
+go test ./...
 ```
 
 ## What it can't do

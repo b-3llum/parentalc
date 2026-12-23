@@ -7,7 +7,11 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - run: python3 -m unittest discover tests
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
       - run: shellcheck install.sh tests/integration.sh
   install:
     strategy:
@@ -18,4 +22,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - run: |
+          git fetch -q --depth 1 origin 779aa8a76524b7f443efc4c73ca6aeec776fdc29
+          mkdir /tmp/python-version && git archive FETCH_HEAD | tar -x -C /tmp/python-version
       - run: sudo CI=true bash tests/integration.sh ${{ matrix.part }}
