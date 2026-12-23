@@ -25,7 +25,7 @@ prefs = {"network.proxy.type": 1, "network.proxy.http": "127.0.0.1", "network.pr
          "remote.prefs.recommended": False, "browser.translations.enable": True,
          "services.settings.server": "https://firefox.settings.services.mozilla.com/v1"}
 s = "/session/" + call("/session", {"capabilities": {"alwaysMatch": {"pageLoadStrategy": "eager", "timeouts": {"script": 90000},
-    "moz:firefoxOptions": {"args": ["-headless", "-remote-allow-system-access"], "prefs": prefs}}}})["sessionId"]
+    "moz:firefoxOptions": {"args": ["-headless"], "prefs": prefs}}}})["sessionId"]
 try:
     call(s + "/moz/context", {"context": "chrome"})
     call(s + "/execute/sync", {"args": [], "script": """

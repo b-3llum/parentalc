@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs Homeguard for real and checks it. Changes accounts and firewall, so it only runs on throwaway CI machines.
-# shellcheck disable=SC2329,SC2016  # helpers are called through check; inner scripts are quoted on purpose
+# shellcheck disable=SC2329,SC2016,SC2013  # helpers are called through check; inner scripts are quoted on purpose
 set -uo pipefail
 [ "${CI:-}" = true ] && [ "$(id -u)" = 0 ] || { echo "Only for CI, as root"; exit 1; }
 cd "$(dirname "$0")/.." || exit 1
@@ -19,6 +19,8 @@ panel() { curl -sf -b /tmp/jar -c /tmp/jar -H 'X-Homeguard: 1' -d "$2" "http://1
 export HG_PASSWORD=integration-pass HG_TAILSCALE=n
 P=http://127.0.0.1:3128
 
+# The default hours end at 21:00, and these tests must pass at any time of day
+all_day() { sed -i 's/"09:00"/"00:00"/; s/"21:00"/"23:59"/' /etc/homeguard/config.json; homeguard unlock; soon fails expired kid1; }
 finish() {
   [ $FAILED = 0 ] || journalctl -u 'homeguard*' -u gdm -u gnome-remote-desktop --no-pager | tail -60
   exit $FAILED
@@ -29,6 +31,7 @@ useradd -m kid1; useradd -m kid2
 if [ "$PART" = translate ]; then
   : > /etc/environment   # the CI image points every login at its own user's folders
   check "install" bash install.sh kid1
+  check "open all day" all_day
   check "sign in" panel login '{"password":"integration-pass"}'
   DRIVER=$(command -v geckodriver || echo "${GECKOWEBDRIVER:-/usr/local/share/gecko_driver}/geckodriver")
   cp tests/translate.py /tmp/translate.py
@@ -37,8 +40,8 @@ if [ "$PART" = translate ]; then
     runuser -u kid1 -- env -i HOME=/home/kid1 PATH="$PATH" timeout 240 python3 /tmp/translate.py
     local result=$?
     pkill -u kid1; sleep 1
-    [ $result = 0 ] || tail -5 /tmp/driver
-    return $result
+    [ "$result" = 0 ] || tail -5 /tmp/driver
+    return "$result"
   }
   check "switch translation on" panel act '{"op":"bundle","id":"translate","on":true}'
   check "Firefox translates a page to French" translate
@@ -61,6 +64,7 @@ if [ "$PART" = desktop ]; then
   # Stand-in for Tailscale: only gives an address
   printf '#!/bin/sh\n[ "$1" != ip ] || echo 100.64.0.1\n' > /usr/local/bin/tailscale; chmod +x /usr/local/bin/tailscale
   check "install with remote desktop" bash install.sh kid1
+  check "open all day" all_day
   check "remote desktop listens" eventually rdp_up
   rdp_up || { grdctl --system status; busctl tree org.gnome.DisplayManager; ls -la ~gnome-remote-desktop/homeguard; }
   closed() { ! timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1"; }
@@ -96,6 +100,7 @@ if [ -d /tmp/python-version ]; then   # update from the Python version: settings
   homeguard allow kept.example.org >/dev/null
 fi
 check "install" bash install.sh kid1
+check "open all day" all_day
 check "old settings survived" grep -q kept.example.org /etc/homeguard/config.json
 check "it is the Go version" fails grep -q python /usr/local/sbin/homeguard
 echo "      memory: $(for s in homeguard homeguard-proxy; do ps -o rss= -p "$(systemctl show -P MainPID $s)"; done | xargs) KB"
