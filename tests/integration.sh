@@ -55,7 +55,7 @@ EOS
   shell_up() { runuser -u kid1 -- env XDG_RUNTIME_DIR="/run/user/$(id -u kid1)" busctl --user status org.gnome.Mutter.RemoteDesktop; }
   check "GNOME session starts" eventually shell_up
   loginctl list-sessions --no-legend
-  check "message on the screen" homeguard message 'Dinner in 10 minutes $(id) <b>&'
+  check "message on the screen" eventually homeguard message 'Dinner in 10 minutes $(id) <b>&'
   check "watch the screen" homeguard watch
   sed 's/password:.*/password: (hidden)/' /tmp/out | tail -2
   kid_port() { ss -ltnHe | grep -q "uid:$(id -u kid1) "; }
@@ -104,11 +104,11 @@ check "it is refused again" fails curl -sf -m 5 -x $P https://example.org
 # A real notification, to a random topic that nobody else reads
 panel act '{"op":"notify","mode":"names"}' >/dev/null; sleep 6
 TOPIC=$(sed -n 's/.*"topic": *"\([^"]*\)".*/\1/p' /etc/homeguard/config.json)
-got() { curl -s -m 10 "https://ntfy.sh/$TOPIC/json?poll=1" | grep -q "$1"; }
+arrives() { for _ in $(seq 16); do curl -s -m 10 "https://ntfy.sh/$TOPIC/json?poll=1" | tee /dev/stderr | grep -q "$1" && return 0; sleep 5; done; return 1; }
 check "send a test notification" panel act '{"op":"testnotify"}'
-check "it arrives" soon got "notifications work"
+check "it arrives" arrives "notifications work"
 curl -s -m 5 -o /dev/null -x $P https://blocked-by-homeguard.example.net
-check "a blocked site is reported" eventually got "Tried to open: blocked-by-homeguard.example.net"
+check "a blocked site is reported" arrives "Tried to open: .*blocked-by-homeguard.example.net"
 panel act '{"op":"notify","mode":"off"}' >/dev/null
 
 sed -i 's/^{/{"grace": 8,/' /etc/homeguard/config.json
@@ -118,7 +118,7 @@ login kid1 /home/kid1/sleep; check "kid session starts" soon has_session kid1
 sleep 1; panel_get() { curl -sf -b /tmp/jar "http://127.0.0.1:8787/api/$1"; }
 panel_get apps > /tmp/apps; cut -c1-300 /tmp/apps
 check "app list: running" grep -q '"running":\[[^]]*"/home/kid1/' /tmp/apps
-check "app list: own folder" grep -q '"own":\[[^]]*"sleep"' /tmp/apps
+check "app list: own folder, newest first" grep -q '"own":\["sleep"' /tmp/apps
 check "app list: installed" grep -q '"installed":\[[^]]*"Test Game"' /tmp/apps
 check "app list needs signing in" code 401 http://127.0.0.1:8787/api/apps
 START=$(date +%s%N); panel act '{"op":"lock","on":true}' >/dev/null

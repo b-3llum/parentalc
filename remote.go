@@ -159,12 +159,18 @@ func installed() []string {
 	return slices.Compact(names)
 }
 
-// ownPrograms lists programs in the user's own folder. It looks at names only: it never opens the
-// files or follows links.
+// ownPrograms lists programs in the user's own folder, newest first, so that a new game cannot hide
+// behind a pile of old files. It looks at names only: it never opens the files or follows links.
 func ownPrograms(home string) []string {
-	out, budget := []string{}, 200_000
+	type program struct {
+		name string
+		at   time.Time
+	}
+	const shown = 200
+	var found []program
+	budget := 300_000
 	filepath.WalkDir(home, func(path string, d fs.DirEntry, err error) error {
-		if budget--; budget < 0 || len(out) >= 100 {
+		if budget--; budget < 0 {
 			return filepath.SkipAll
 		}
 		if err != nil || !d.Type().IsRegular() {
@@ -176,11 +182,26 @@ func ownPrograms(home string) []string {
 		}
 		ext := strings.ToLower(filepath.Ext(path))
 		if info.Mode()&0o111 != 0 || ext == ".appimage" || ext == ".exe" || ext == ".deb" {
-			rel, _ := filepath.Rel(home, path)
-			out = append(out, rel)
+			at := info.ModTime()
+			if s, ok := info.Sys().(*syscall.Stat_t); ok { // when it got here: this one cannot be set by hand
+				at = changed(s)
+			}
+			name, _ := filepath.Rel(home, path)
+			found = append(found, program{name, at})
 		}
 		return nil
 	})
+	slices.SortStableFunc(found, func(a, b program) int { return b.at.Compare(a.at) })
+	out := []string{}
+	for _, p := range found[:min(len(found), shown)] {
+		out = append(out, p.name)
+	}
+	if len(found) > shown {
+		out = append(out, fmt.Sprintf("and %d older ones", len(found)-shown))
+	}
+	if budget < 0 {
+		out = append(out, "The folder is very large, so some files were not checked")
+	}
 	return out
 }
 

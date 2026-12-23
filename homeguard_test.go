@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -358,11 +359,27 @@ func TestNotices(t *testing.T) {
 
 func TestOwnPrograms(t *testing.T) {
 	home := t.TempDir()
-	for name, mode := range map[string]os.FileMode{"game.AppImage": 0o600, "notes.txt": 0o600, "tool": 0o755} {
-		must(t, os.WriteFile(filepath.Join(home, name), nil, mode))
+	must(t, os.Mkdir(filepath.Join(home, ".junk"), 0o755))
+	for i := range 250 {
+		must(t, os.WriteFile(filepath.Join(home, ".junk", strconv.Itoa(i)), nil, 0o755))
 	}
 	must(t, os.Symlink("/bin/sh", filepath.Join(home, "link")))
-	expect(t, ownPrograms(home), "game.AppImage", "tool")
+	for _, f := range []struct {
+		name string
+		mode os.FileMode
+	}{{"notes.txt", 0o600}, {"tool", 0o755}, {"game.AppImage", 0o600}} {
+		time.Sleep(20 * time.Millisecond)
+		must(t, os.WriteFile(filepath.Join(home, f.name), nil, f.mode))
+	}
+	old := time.Unix(0, 0) // pretending to be old does not help
+	must(t, os.Chtimes(filepath.Join(home, "tool"), old, old))
+	got := ownPrograms(home)
+	newest := got[:2]
+	slices.Sort(newest)
+	expect(t, newest, "game.AppImage", "tool")
+	if len(got) != 201 || got[200] != "and 52 older ones" {
+		t.Error(len(got), got[len(got)-1])
+	}
 }
 
 func TestWatching(t *testing.T) {
