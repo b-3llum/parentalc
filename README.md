@@ -82,6 +82,7 @@ Then use your kid's account for a while. Sites often need a few helper addresses
 |---|---|
 | Allow a site | Type it under "Sites", or tap **Approve** on a request |
 | Allow a group of sites | Switch it on under "Sites", "Groups of sites" |
+| Let your kid translate pages | Switch on **Page translation (Firefox)** under "Sites", "Groups of sites" |
 | Give more time | **+15 min**, **+30 min** or **+1 hour**. **Take back the extra time** cancels it |
 | Open every website for a while | Internet, **All sites**, then pick how long. It ends by itself |
 | Cut the internet but keep the PC usable | Internet, **Off** |
@@ -124,6 +125,8 @@ All of this goes through Tailscale. Nothing is opened to the internet or your ho
 curl -so /dev/null -w '%{time_total}\n' https://en.wikipedia.org/
 curl -so /dev/null -w '%{time_total}\n' -x http://127.0.0.1:3128 https://en.wikipedia.org/
 ```
+
+**Translating a page.** With the switch on, open the page in Firefox and choose **Translate page** in the **☰** menu. It is translated on the PC itself. Do not approve `translate.google.com`: it can open any website inside itself.
 
 **An app hangs instead of saying "blocked".** It ignores the filter settings, so it can't get online at all. That's expected.
 

@@ -4,7 +4,7 @@
 set -uo pipefail
 [ "${CI:-}" = true ] && [ "$(id -u)" = 0 ] || { echo "Only for CI, as root"; exit 1; }
 cd "$(dirname "$0")/.." || exit 1
-PART=${1:-core}   # core or desktop
+PART=${1:-core}   # core, desktop or translate
 FAILED=0
 check() { local name=$1; shift; if "$@" >/tmp/out 2>&1; then echo "ok    $name"; else echo "FAIL  $name"; tail -15 /tmp/out; FAILED=1; fi; }
 fails() { ! "$@"; }
@@ -25,6 +25,28 @@ finish() {
 }
 rdp_up() { ss -ltnH | grep -q ':3389 '; }
 useradd -m kid1; useradd -m kid2
+
+if [ "$PART" = translate ]; then
+  : > /etc/environment   # the CI image points every login at its own user's folders
+  check "install" bash install.sh kid1
+  check "sign in" panel login '{"password":"integration-pass"}'
+  DRIVER=$(command -v geckodriver || echo "${GECKOWEBDRIVER:-/usr/local/share/gecko_driver}/geckodriver")
+  cp tests/translate.py /tmp/translate.py
+  translate() {
+    runuser -u kid1 -- env -i HOME=/home/kid1 PATH="$PATH" "$DRIVER" --allow-system-access >/tmp/driver 2>&1 &
+    runuser -u kid1 -- env -i HOME=/home/kid1 PATH="$PATH" timeout 240 python3 /tmp/translate.py
+    local result=$?
+    pkill -u kid1; sleep 1
+    [ $result = 0 ] || tail -5 /tmp/driver
+    return $result
+  }
+  check "switch translation on" panel act '{"op":"bundle","id":"translate","on":true}'
+  check "Firefox translates a page to French" translate
+  cut -c1-900 /tmp/out
+  for h in $(sed -n 's/^hosts: //p' /tmp/out); do echo "      $(curl -s -m 8 -o /dev/null -w '%{http_connect}' -x $P "https://$h/") $h"; done
+  check "Google Translate stays closed" fails curl -sf -m 5 -x $P https://translate.google.com/
+  finish
+fi
 
 if [ "$PART" = desktop ]; then
   export DEBIAN_FRONTEND=noninteractive HG_DESKTOP=y HG_SSH=n

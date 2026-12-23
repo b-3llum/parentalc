@@ -14,6 +14,10 @@ var bundles = []bundle{
 	{"search", "Google Search, SafeSearch forced", []string{"=google.com", "=www.google.com", "=google.fr", "=www.google.fr", "=consent.google.com", "gstatic.com"}},
 	{"school_fr", "Pronote, EduConnect, Lumni", []string{"index-education.net", "index-education.com", "education.gouv.fr", "lumni.fr"}},
 	{"khan", "Khan Academy", []string{"khanacademy.org", "kastatic.org", "kasandbox.org"}},
+	// Firefox translates on the PC itself. These only provide its language files and their signatures.
+	// Never add translate.google.com or translate.goog: they open any website inside themselves.
+	{"translate", "Page translation (Firefox)", []string{"=firefox.settings.services.mozilla.com",
+		"=firefox-settings-attachments.cdn.mozilla.net", "=content-signature-2.cdn.mozilla.net"}},
 	{"microsoft365", "Microsoft 365 (PowerPoint, Word, OneDrive, Outlook, Teams)", []string{"cloud.microsoft", "static.microsoft", "usercontent.microsoft", "office.com", "office.net", "office365.com", "microsoft365.com", "officeapps.live.com", "office.live.com", "onedrive.live.com", "storage.live.com", "login.live.com", "account.live.com", "g.live.com", "=apis.live.net", "onedrive.com", "1drv.com", "1drv.ms", "sharepoint.com", "sharepointonline.com", "svc.ms", "sfx.ms", "onenote.com", "onenote.net", "msocdn.com", "microsoftonline.com", "microsoftonline-p.com", "msauth.net", "msftauth.net", "msauthimages.net", "msftauthimages.net", "msftidentity.com", "msecnd.net", "=ajax.aspnetcdn.com", "=spoprod-a.akamaihd.net", "=login.windows.net", "=aka.ms", "=www.microsoft.com", "login.microsoft.com", "auth.microsoft.com", "graph.microsoft.com", "go.microsoft.com", "teams.microsoft.com", "officeclient.microsoft.com", "officeredir.microsoft.com", "office.microsoft.com", "appsforoffice.microsoft.com", "c1.microsoft.com", "aria.microsoft.com", "events.data.microsoft.com"}},
 }
 
