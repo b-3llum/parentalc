@@ -560,8 +560,9 @@ grdctl rdp set-tls-key "$d/key.pem"
 grdctl rdp set-tls-cert "$d/cert.pem"
 grdctl rdp enable-view-only
 grdctl rdp set-credentials homeguard
-grdctl rdp enable"""
-WATCH_OFF = "grdctl rdp disable && grdctl rdp clear-credentials"
+grdctl rdp enable
+systemctl --user start gnome-remote-desktop.service"""
+WATCH_OFF = "systemctl --user stop gnome-remote-desktop.service; grdctl rdp disable && grdctl rdp clear-credentials"
 
 
 def as_user(cfg, script, text=""):

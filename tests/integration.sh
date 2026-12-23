@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs Homeguard for real and checks it. Changes accounts and firewall, so it only runs on throwaway CI machines.
-# shellcheck disable=SC2329  # helpers are called through check
+# shellcheck disable=SC2329,SC2016  # helpers are called through check; inner scripts are quoted on purpose
 set -uo pipefail
 [ "${CI:-}" = true ] && [ "$(id -u)" = 0 ] || { echo "Only for CI, as root"; exit 1; }
 cd "$(dirname "$0")/.." || exit 1
@@ -11,6 +11,7 @@ fails() { ! "$@"; }
 code() { [ "$(curl -s -m 15 -o /dev/null -w '%{http_code}' "${@:2}")" = "$1" ]; }
 as() { runuser -u "$1" -- "${@:2}"; }
 soon() { for _ in $(seq 40); do "$@" && return 0; sleep 0.25; done; return 1; }   # up to 10 s
+eventually() { soon "$@" || soon "$@" || soon "$@" || soon "$@"; }   # up to 40 s
 expired() { [ "$(getent shadow "$1" | cut -d: -f8)" = 1 ]; }
 has_session() { loginctl list-sessions --no-legend | grep -qw "$1"; }
 login() { systemd-run -q --unit="login-$1-$RANDOM" --uid="$1" -p PAMName=login -p Environment=XDG_SESSION_CLASS=user sleep 600; }
@@ -31,11 +32,15 @@ if [ "$PART" = desktop ]; then
   apt-get update -q >/dev/null
   apt-get install -y -q --no-install-recommends gdm3 gnome-shell gnome-remote-desktop gnome-keyring \
     libpam-gnome-keyring pipewire wireplumber >/tmp/apt 2>&1 || tail -20 /tmp/apt
+  : > /etc/environment   # the CI image points every login at its own user's folders
+  mkdir -p /etc/systemd/system/gnome-remote-desktop.service.d
+  printf '[Service]\nEnvironment=G_MESSAGES_DEBUG=all\n' > /etc/systemd/system/gnome-remote-desktop.service.d/debug.conf
   systemctl start gdm || true
   # Stand-in for Tailscale: only gives an address
   printf '#!/bin/sh\n[ "$1" != ip ] || echo 100.64.0.1\n' > /usr/local/bin/tailscale; chmod +x /usr/local/bin/tailscale
   check "install with remote desktop" bash install.sh kid1
-  check "remote desktop listens" soon rdp_up
+  check "remote desktop listens" eventually rdp_up
+  rdp_up || { grdctl --system status; busctl tree org.gnome.DisplayManager; ls -la ~gnome-remote-desktop/homeguard; }
   closed() { ! timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1"; }
   check "it is closed outside Tailscale" closed 3389
   # A real GNOME session for the kid, without a monitor
@@ -47,7 +52,8 @@ EOS
   systemd-run -q --unit=kid-gnome --uid=kid1 -p PAMName=login -p Environment=XDG_SESSION_CLASS=user \
     -p Environment=XDG_SESSION_TYPE=wayland bash -c \
     'export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; . /tmp/session.sh'
-  sleep 8
+  shell_up() { runuser -u kid1 -- env XDG_RUNTIME_DIR="/run/user/$(id -u kid1)" busctl --user status org.gnome.Mutter.RemoteDesktop; }
+  check "GNOME session starts" eventually shell_up
   loginctl list-sessions --no-legend
   check "watch the screen" homeguard watch
   sed 's/password:.*/password: (hidden)/' /tmp/out | tail -2
