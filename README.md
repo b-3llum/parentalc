@@ -121,7 +121,3 @@ sudo bash install.sh uninstall
 - It only covers this PC. Phones, tablets and consoles need their own controls.
 - Someone could start the PC from a USB stick and skip all of this. Set a BIOS password and turn off USB boot.
 - It can't judge what's inside an approved site. Be careful with YouTube, games and anything with chat.
-
-## Also in this repo
-
-[`black-screen-fix`](black-screen-fix/) is a separate script for Linux Mint laptops with AMD graphics that go black after login. The parental controls don't need it.
