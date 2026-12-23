@@ -19,10 +19,19 @@ yes_to() {
   [[ $answer =~ ^[Yy] ]]
 }
 
+# grdctl can fail and still report success, so look at the port itself. The login screen may need a while.
+desktop_listens() {
+  for _ in $(seq 40); do
+    if ss -ltnH | grep -q ':3389 '; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
 # GNOME's own remote login: a separate desktop for the admin, whoever is at the screen
 setup_desktop() {
   local dir pass
-  apt-get install -y -q gnome-remote-desktop || return 1
+  apt-get install -y -q gnome-remote-desktop pkexec || return 1
   /usr/local/sbin/homeguard desktop on || return 1   # closes the port to everything but Tailscale first
   dir=$(getent passwd gnome-remote-desktop | cut -d: -f6)
   pass=$(openssl rand -hex 12)
@@ -33,7 +42,8 @@ setup_desktop() {
     && grdctl --system rdp set-tls-cert "$dir/homeguard/cert.pem" \
     && printf '%s\n' "$pass" | grdctl --system rdp set-credentials homeguard \
     && grdctl --system rdp enable \
-    && systemctl enable gnome-remote-desktop.service && systemctl restart gnome-remote-desktop.service; then
+    && systemctl enable gnome-remote-desktop.service && systemctl restart gnome-remote-desktop.service \
+    && desktop_listens; then
     echo
     echo "Remote desktop is on. Write this down, it is not shown again:"
     echo "  Address: this PC's Tailscale address, port 3389"
