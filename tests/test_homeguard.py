@@ -73,7 +73,7 @@ class WithFiles(unittest.TestCase):
         d = Path(tmp.name)
         self.expired, self.ran, self.clock = [], [], 1_000_000.0
         for name, value in {
-            "ETC": d, "VAR": d, "CONFIG": d / "config.json", "ALLOW": d / "allow.json", "STATE": d / "state.json",
+            "ETC": d, "VAR": d, "PVAR": d, "CONFIG": d / "config.json", "ALLOW": d / "allow.json", "STATE": d / "state.json",
             "set_expired": lambda user, on: self.expired.append((user, on)) or True,
             "run": lambda *cmd, **kw: self.ran.append(cmd) or CompletedProcess(cmd, 0, "", ""),
             "sessions": lambda user: [("3", True), ("4", False)],
@@ -106,6 +106,64 @@ class WithFiles(unittest.TestCase):
         self.assertEqual(self.tick(), locks)
         self.clock += 1
         self.assertEqual(self.tick(), [("terminate-user", "kid")])
+
+    def test_log_round_trip_and_retention(self):
+        for n in (0, 19, 20, 400):
+            hg.log_file(dt.date.today() - dt.timedelta(days=n)).write_text("")
+        p = hg.Proxy()
+        p.save_log([(1_000_000, True, "example.com"), (1_000_000, False, "blocked.net")])
+        self.assertEqual(len(hg.log_days()), 2)
+        today = hg.log_days()[0]
+        self.assertEqual({(r["host"], r["ok"]) for r in hg.log_read(today)}, {("example.com", True), ("blocked.net", False)})
+        self.assertEqual(hg.log_read("../config"), [])
+
+    def test_lock_is_applied_at_once(self):
+        import threading
+        import time
+        ticks = []
+        stop = threading.Event()
+
+        def tick(last):
+            if stop.is_set():
+                raise SystemExit
+            ticks.append(time.monotonic())
+            return last, 60
+        with mock.patch.object(hg, "tick", tick):
+            thread = threading.Thread(target=hg.loop, daemon=True)
+            thread.start()
+            time.sleep(0.4)
+            self.assertEqual(len(ticks), 1)
+            start = time.monotonic()
+            hg.act({"op": "lock", "on": True})
+            while len(ticks) < 2 and time.monotonic() - start < 3:
+                time.sleep(0.01)
+            self.assertEqual(len(ticks), 2)
+            self.assertLess(ticks[1] - start, 0.6)
+            stop.set()
+            hg.act({"op": "lock", "on": False})
+            thread.join(3)
+            self.assertFalse(thread.is_alive())
+
+    def test_notifications(self):
+        cfg = hg.read_json(hg.CONFIG, {}) | {"notify": "names"}
+        seen = {"blocked.net": {"n": 1, "t": 110, "asked": 0}, "example.com": {"n": 1, "t": 110, "asked": 0}}
+        told = {}
+        self.assertEqual(hg.notice(cfg, {}, seen, told, 100, 115), "Tried to open: blocked.net")
+        self.assertIsNone(hg.notice(cfg, {}, seen, told, 100, 120))
+        seen["blocked.net"].update(t=125, asked=125)
+        self.assertEqual(hg.notice(cfg, {}, seen, told, 100, 126), "Asked for: blocked.net")
+        cfg["notify"] = "plain"
+        self.assertEqual(hg.notice(cfg, {}, seen, {}, 100, 126), "Asked for: a blocked site")
+
+    def test_own_programs(self):
+        home = hg.VAR / "home"
+        home.mkdir()
+        (home / "game.AppImage").write_text("")
+        (home / "notes.txt").write_text("")
+        (home / "tool").write_text("")
+        (home / "tool").chmod(0o755)
+        (home / "link").symlink_to("/bin/sh")
+        self.assertEqual(hg.own_programs(str(home)), ["game.AppImage", "tool"])
 
     def test_unlocking_restarts_the_grace_period(self):
         self.left = (0, "Locked by you")

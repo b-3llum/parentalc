@@ -6,8 +6,9 @@ Parental controls for a kid's Ubuntu PC that you can manage from your phone.
 - **The PC has opening hours.** 9:00 to 21:00 by default. Outside those hours the screen locks, and 5 minutes later your kid is logged out.
 - **You control it from a web page.** Approve sites, give extra time, turn the internet off, or lock the PC.
 - **Your kid can ask for a site.** Requests show up on your page and you approve them with one tap.
+- **You can see what happens.** The names of sites opened or blocked are kept for 20 days, and you can list the apps on the PC.
 
-It does not read messages, take screenshots, or record what your kid does on approved sites. You do see the names of blocked sites they tried to open. Tell them it's there and why.
+It does not read messages, record keys, take screenshots, or see which pages are opened inside a site. Tell your kid it's there and why. Their "Ask for a website" page also says that site names and apps are visible to you.
 
 > **Status:** early version. The filter, firewall, hours and web page passed tests on a test machine. The installer and the screen lock have not been confirmed on a real Ubuntu desktop yet, so stay near the PC the first time you set it up.
 
@@ -81,6 +82,9 @@ Then use your kid's account for a while. Sites often need a few helper addresses
 | Give more time | **Give 30 min** |
 | Cut the internet but keep the PC usable | **Turn internet off** |
 | Close the PC now | **Lock now** |
+| See sites opened or blocked | "Activity", then pick a day |
+| See which apps are open or installed | "Apps", then **Check now** |
+| Get told about requests and blocked sites | "Phone notifications", then subscribe in the [ntfy](https://ntfy.sh) app |
 | Change the hours or set a daily limit | "Hours", then **Save hours** |
 
 Approving `example.com` also approves everything under it, like `games.example.com`.
@@ -96,6 +100,15 @@ The daily limit counts all the time your kid's account is on screen, even if the
 **No site opens in your kid's account, even approved ones.** In their account, go to **Settings > Network > Proxy**, choose **Manual**, and set both HTTP and HTTPS to `127.0.0.1`, port `3128`.
 
 **An approved site looks broken.** Approve the related addresses under "Blocked and requested", then reload.
+
+**PowerPoint, Word or OneDrive gets stuck loading.** Tick **Microsoft 365** under "Bundles". Approving `cloud.microsoft` alone is not enough. The bundle also opens Outlook, Teams and Microsoft's Copilot chat, which share those addresses.
+
+**Everything is slow.** From your admin account, compare these two times. If only the second is slow, the filter is the cause:
+
+```
+curl -so /dev/null -w '%{time_total}\n' https://en.wikipedia.org/
+curl -so /dev/null -w '%{time_total}\n' -x http://127.0.0.1:3128 https://en.wikipedia.org/
+```
 
 **An app hangs instead of saying "blocked".** It ignores the filter settings, so it can't get online at all. That's expected.
 
@@ -129,7 +142,9 @@ python3 -m unittest discover tests
 ## What it can't do
 
 - It only covers this PC. Phones, tablets and consoles need their own controls.
-- Someone could start the PC from a USB stick and skip all of this. Set a BIOS password and turn off USB boot.
+- Anyone who can restart the PC can get around it from a USB stick or Ubuntu's recovery menu, which gives full access without a password. Set a BIOS password, turn off USB boot, and set a GRUB password or encrypt the disk.
+- It limits one account. If your kid can log in to another account on the PC, that one is not limited.
+- A technical user could smuggle small amounts of data out through name lookups (DNS).
 - It checks the name of each site, not the encrypted traffic. Someone skilled could still reach another site hosted on the same servers as an approved one.
 - It can't judge what's inside an approved site. Be careful with YouTube, games and anything with chat.
 

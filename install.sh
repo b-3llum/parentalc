@@ -128,9 +128,11 @@ StartLimitIntervalSec=0
 [Service]
 User=homeguard-proxy
 StateDirectory=homeguard-proxy
+StateDirectoryMode=0700
 ExecStart=/usr/local/sbin/homeguard proxy
 Restart=always
 RestartSec=2
+LimitNOFILE=65536
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
