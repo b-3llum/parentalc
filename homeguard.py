@@ -5,6 +5,7 @@
   homeguard proxy      unprivileged service: the allowlist filter   (127.0.0.1:3128)
   homeguard status | pause | resume | lock | unlock | bonus [MIN]
   homeguard allow SITE | deny SITE | passwd | firewall | init USER
+  homeguard watch | unwatch | desktop on|off
 """
 import asyncio, base64, contextlib, datetime as dt, fcntl, getpass, hashlib, hmac
 import html, ipaddress, itertools, json, os, pwd, re, secrets, stat, subprocess, sys, threading, time
@@ -425,7 +426,7 @@ li{display:flex;justify-content:space-between;align-items:center;padding:.55rem 
 span{overflow-wrap:anywhere}input{flex:1;min-width:0}input,button{font:inherit;padding:.5rem .8rem;border-radius:8px;border:1px solid #8fa398}
 button{background:#1d5c42;color:#fff;border-color:#1d5c42;cursor:pointer}.note{font-weight:600}em{color:#4c6157}</style>
 <h1>Ask for a website</h1><p>Only approved websites open on this computer. Need another one? Ask here.</p>
-<p>The names of the sites you open or try to open are kept for 20 days. The person who manages this computer can see them, and which apps are on it.</p>
+<p>The names of the sites you open or try to open are kept for 20 days. The person who manages this computer can see them, and which apps are on it. They can also view this screen; an icon in the top bar shows when someone is connected.</p>
 {{STATE}}<p class=note role=status>{{MSG}}</p>
 <form method=post action=/ask><input name=host aria-label="Website" placeholder="example.com" required><button>Ask</button></form>
 <h2>Blocked recently</h2><ul>{{ROWS}}</ul></html>"""
@@ -521,16 +522,24 @@ def set_expired(user, expired):
 
 
 def firewall(cfg):
+    # Remote desktop is only reachable through Tailscale, and not from this PC itself.
+    rdp = cfg.get("desktop") or read_json(STATE, {}).get("watch_until")
+    inward = """  chain in {
+    type filter hook input priority 0; policy accept;
+    iifname != "tailscale0" tcp dport 3389-3399 drop
+  }
+""" if rdp else ""
+    replies = '    oifname "tailscale0" tcp sport 3389-3399 ct direction reply accept\n' if rdp else ""
     RULES.write_text(f"""table inet homeguard
 delete table inet homeguard
 table inet homeguard {{
-  chain out {{
+{inward}  chain out {{
     type filter hook output priority 0; policy accept;
     meta skuid != {kid(cfg).pw_uid} accept
     tcp dport {PANEL_PORT} reject
     ip daddr 127.0.0.0/8 accept
     ip6 daddr ::1 accept
-    meta l4proto tcp reject with tcp reset
+{replies}    meta l4proto tcp reject with tcp reset
     reject
   }}
 }}
@@ -540,6 +549,69 @@ table inet homeguard {{
 
 def firewall_ok():
     return run("nft", "list", "table", "inet", "homeguard").returncode == 0
+
+
+# ---------- live view of the screen, through GNOME's own screen sharing ----------
+WATCH_ON = """set -e; umask 077
+d="$HOME/.local/share/homeguard-view"; mkdir -p "$d"
+[ -s "$d/cert.pem" ] || openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=homeguard \\
+  -keyout "$d/key.pem" -out "$d/cert.pem" 2>/dev/null
+grdctl rdp set-tls-key "$d/key.pem"
+grdctl rdp set-tls-cert "$d/cert.pem"
+grdctl rdp enable-view-only
+grdctl rdp set-credentials homeguard
+grdctl rdp enable"""
+WATCH_OFF = "grdctl rdp disable && grdctl rdp clear-credentials"
+
+
+def as_user(cfg, script, text=""):
+    p = kid(cfg)
+    return run("runuser", "-u", p.pw_name, "--", "env", f"HOME={p.pw_dir}", f"XDG_RUNTIME_DIR=/run/user/{p.pw_uid}",
+               f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{p.pw_uid}/bus", "sh", "-c", script, input=text)
+
+
+def shared_port(uid):
+    """The remote desktop port opened by this user, if any."""
+    for line in run("ss", "-ltnHe").stdout.splitlines():
+        m = re.search(r":(33[89]\d)\s", line)
+        if m and 3389 <= int(m[1]) <= 3399 and re.search(rf"\buid:{uid}\b", line):
+            return int(m[1])
+    return None
+
+
+def watch_start():
+    ip = run("tailscale", "ip", "-4").stdout.strip()
+    if not ip:
+        raise ValueError("Set up Tailscale first")
+    password = secrets.token_urlsafe(12)
+    with store() as (cfg, st):
+        if not any(active for _, active in sessions(cfg["user"])):
+            raise ValueError("Nobody is using that account right now")
+        st.update(watch_until=time.time() + 3600, watch={"password": password})
+    # The port must be closed to the local network before anything listens on it.
+    if firewall(cfg).returncode:
+        watch_stop()
+        raise ValueError("The firewall could not be set, so the screen was not shared")
+    r, port = as_user(cfg, WATCH_ON, password + "\n"), None
+    for _ in range(20 if r.returncode == 0 else 0):
+        port = shared_port(kid(cfg).pw_uid)
+        if port:
+            break
+        time.sleep(0.25)
+    if not port:
+        print("screen sharing failed:", r.stderr.strip(), file=sys.stderr, flush=True)
+        watch_stop()
+        raise ValueError("Screen sharing did not start. The account must be logged in with its password")
+    with store() as (cfg, st):
+        st["watch"] = {"address": f"{ip}:{port}", "user": "homeguard", "password": password}
+
+
+def watch_stop():
+    with store() as (cfg, st):
+        off = as_user(cfg, WATCH_OFF).returncode == 0 or not shared_port(kid(cfg).pw_uid)
+        st["watch_until"] = 0 if off else 1  # 1: already over, try again at the next tick
+        st.pop("watch", None)
+    firewall(cfg)
 
 
 def tick(last):
@@ -555,7 +627,7 @@ def tick(last):
             st["expired"] = want
         warn, end = None, False
         if want:
-            end = time.time() - st.setdefault("locked_since", time.time()) >= GRACE
+            end = time.time() - st.setdefault("locked_since", time.time()) >= cfg.get("grace", GRACE)
         else:
             st.pop("locked_since", None)
             due = [m for m in (15, 5, 1) if left <= m]
@@ -572,6 +644,8 @@ def tick(last):
             run("loginctl", "lock-session", sid)
     elif warn and live:
         notify(cfg, warn)
+    if live and 0 < st.get("watch_until", 0) <= time.time():
+        watch_stop()
     if not firewall_ok():
         firewall(cfg)
     return now, left
@@ -709,7 +783,7 @@ def view():
         seen = [dict(host=h, n=int(e["n"]), t=int(e["t"]), asked=bool(e["asked"]))
                 for h, e in read_json(SEEN, {}).items()
                 if HOST_RE.match(h) and not matches(h, rules) and int(e["t"]) > gone.get(h, 0)]
-        out = dict(user=cfg["user"], paused=cfg["paused"], locked=bool(st.get("locked")), left=max(0, round(left)),
+        out = dict(watch=st.get("watch") if st.get("watch_until", 0) > time.time() else None, user=cfg["user"], paused=cfg["paused"], locked=bool(st.get("locked")), left=max(0, round(left)),
                    why=why, used=round(st.get("used", 0) / 60), week=cfg["week"], weekend=cfg["weekend"],
                    sites=sorted(cfg["sites"]), seen=sorted(seen, key=lambda e: (not e["asked"], -e["t"]))[:40],
                    bundles=[dict(id=k, name=v[0], on=k in cfg["bundles"]) for k, v in BUNDLES.items()])
@@ -723,6 +797,8 @@ def view():
 
 def act(a):
     op = a.get("op")
+    if op == "watch":
+        return watch_start() if a["on"] else watch_stop()
     with store() as (cfg, st):
         if op == "pause":
             cfg["paused"] = bool(a["on"])
@@ -888,6 +964,7 @@ li label{display:flex;flex:1;align-items:center;gap:.7rem;color:var(--ink);font-
 <p><small>A limit of 0 means no daily limit. Times use that computer's clock.</small></p><button class=go>Save hours</button></form></section>
 <section><h2>Activity</h2><select id=day aria-label="Day"></select><ul id=log class=scroll><li>Loading</li></ul></section>
 <section><h2>Apps</h2><button type=button id=scan>Check now</button><div id=apps class=scroll></div></section>
+<section><h2>Watch the screen</h2><p id=watchinfo></p><button type=button id=watch></button></section>
 <section><h2>Phone notifications</h2><select id=notify aria-label="Phone notifications"><option value=off>Off</option><option value=plain>On, without site names</option><option value=names>On, with site names</option></select><p id=topic><small></small></p></section>
 </div></div></main><div id=msg role=status hidden></div><script>
 const $=i=>document.getElementById(i);let S=null,dirty=false,timer;
@@ -914,6 +991,8 @@ function draw(){
     l.append(s,btn('Approve','go',()=>act({op:'allow',host:e.host},e.host+' approved'),'Approve '+e.host),btn('Hide','',()=>act({op:'dismiss',host:e.host}),'Hide '+e.host));return l}),'Nothing waiting.');
   fill('sites',S.sites.map(h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',()=>act({op:'deny',host:h},h+' removed'),'Remove '+h));return l}),'No single sites yet. Bundles are separate.');
   fill('bundles',S.bundles.map(b=>{const l=el('li'),a=el('label'),c=el('input');c.type='checkbox';c.checked=b.on;c.onchange=()=>act({op:'bundle',id:b.id,on:c.checked});a.append(c,b.name);l.append(a);return l}),'');
+  $('watch').textContent=S.watch?'Stop watching':'Watch the screen';
+  $('watchinfo').textContent=S.watch&&S.watch.address?'Open '+S.watch.address+' in a remote desktop (RDP) app. User: '+S.watch.user+' Password: '+S.watch.password:'View only. Turns off after an hour. An icon on the PC shows while you are connected.';
   $('notify').value=S.notify;$('topic').firstChild.textContent=S.notify==='off'?'Tells you when a site is asked for or blocked.':'Install the ntfy app and subscribe to: '+S.topic+' . Keep that name private. Messages pass through ntfy.sh.';
   if(!dirty)for(const k of['week','weekend'])for(const f of['start','end','cap'])$('hours').elements[k+'-'+f].value=S[k][f]}
 async function log(day){try{const d=await api('/api/log'+(day?'?day='+day:''));
@@ -921,6 +1000,7 @@ async function log(day){try{const d=await api('/api/log'+(day?'?day='+day:''));
   fill('log',d.rows.map(r=>{const l=el('li'),s=el('span',r.host);s.append(el('small',r.first===r.last?r.first:r.first+' to '+r.last));l.append(s,el('small',r.ok?'Opened':'Blocked',r.ok?'':'off'));return l}),'Nothing recorded yet.')}catch(e){say(e.message)}}
 $('day').onchange=()=>log($('day').value);
 $('scan').onclick=async()=>{$('scan').disabled=true;try{const a=await api('/api/apps');$('apps').replaceChildren(...[['Open now',a.running],['Programs in their own folder',a.own],['Installed',a.installed]].flatMap(([t,x])=>{const u=el('ul');u.append(...(x.length?x:['None']).map(n=>el('li',n)));return[el('h3',t),u]}))}catch(e){say(e.message)}$('scan').disabled=false};
+$('watch').onclick=async()=>{$('watch').disabled=true;await act({op:'watch',on:!S.watch});$('watch').disabled=false};
 $('notify').onchange=()=>act({op:'notify',mode:$('notify').value},'Saved');
 $('plus').onclick=()=>act({op:'bonus',min:30},'30 minutes added');
 $('pause').onclick=()=>act({op:'pause',on:!S.paused});$('lock').onclick=()=>act({op:'lock',on:!S.locked});
@@ -976,6 +1056,19 @@ def main():
         with store() as (cfg, _):
             cfg["password"] = pw
         return print("Changed. Run: sudo systemctl restart homeguard  (signs out every device)")
+    if cmd == "user":
+        return print(read_json(CONFIG, {}).get("user", ""))
+    if cmd == "desktop":
+        if args and args[0] in ("on", "off"):
+            with store() as (cfg, _):
+                cfg["desktop"] = args[0] == "on"
+            r = firewall(cfg)
+            return sys.exit(r.stderr) if r.returncode else None
+        return print("on" if read_json(CONFIG, {}).get("desktop") else "off")
+    if cmd in ("watch", "unwatch"):
+        act({"op": "watch", "on": cmd == "watch"})
+        w = view()["watch"]
+        return print(f"{w['address']}  user: {w['user']}  password: {w['password']}" if w else "Off")
     if cmd == "firewall":
         r = firewall(read_json(CONFIG, {}))
         if r.returncode:

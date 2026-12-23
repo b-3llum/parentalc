@@ -12,6 +12,46 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || die "run this with sudo"
 
+# Ask a yes/no question. An environment variable of the given name answers it in advance.
+yes_to() {
+  local answer=${!1:-}
+  [ -n "$answer" ] || read -rp "$2 [y/N] " answer || true
+  [[ $answer =~ ^[Yy] ]]
+}
+
+# GNOME's own remote login: a separate desktop for the admin, whoever is at the screen
+setup_desktop() {
+  local dir pass
+  apt-get install -y -q gnome-remote-desktop || return 1
+  /usr/local/sbin/homeguard desktop on || return 1   # closes the port to everything but Tailscale first
+  dir=$(getent passwd gnome-remote-desktop | cut -d: -f6)
+  pass=$(openssl rand -hex 12)
+  if install -d -m 700 -o gnome-remote-desktop -g gnome-remote-desktop "$dir" "$dir/homeguard" \
+    && runuser -u gnome-remote-desktop -- openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=homeguard \
+         -keyout "$dir/homeguard/key.pem" -out "$dir/homeguard/cert.pem" 2>/dev/null \
+    && grdctl --system rdp set-tls-key "$dir/homeguard/key.pem" \
+    && grdctl --system rdp set-tls-cert "$dir/homeguard/cert.pem" \
+    && printf '%s\n' "$pass" | grdctl --system rdp set-credentials homeguard \
+    && grdctl --system rdp enable \
+    && systemctl enable gnome-remote-desktop.service && systemctl restart gnome-remote-desktop.service; then
+    echo
+    echo "Remote desktop is on. Write this down, it is not shown again:"
+    echo "  Address: this PC's Tailscale address, port 3389"
+    echo "  User: homeguard   Password: $pass"
+    echo "Then log in with your own admin account."
+  else
+    remove_desktop
+    return 1
+  fi
+}
+
+remove_desktop() {
+  grdctl --system rdp disable || true
+  grdctl --system rdp clear-credentials || true
+  systemctl disable --now gnome-remote-desktop.service || true
+  /usr/local/sbin/homeguard desktop off || true
+}
+
 # Run a command as the limited account
 as_kid() { runuser -u "$KID" -- env HOME="$KID_HOME" "$@"; }
 
@@ -43,6 +83,10 @@ sys.exit(not any(host.endswith(":443") and site["Handlers"].get("/", {}).get("Pr
 
 if [ "${1:-}" = uninstall ]; then
   KID=$(configured_user)
+  if [ -n "$KID" ]; then
+    /usr/local/sbin/homeguard unwatch || true
+    [ "$(/usr/local/sbin/homeguard desktop)" != on ] || remove_desktop
+  fi
   systemctl disable --now homeguard homeguard-proxy homeguard-firewall 2>/dev/null || true
   nft delete table inet homeguard 2>/dev/null || true
   [ -z "$KID" ] || release "$KID"
@@ -77,7 +121,7 @@ KID_HOME=$(getent passwd "$KID" | cut -d: -f6)
 
 say "Installing packages"
 apt-get update -q
-apt-get install -y -q python3 nftables libnotify-bin curl dbus-daemon libglib2.0-bin dconf-cli
+apt-get install -y -q python3 nftables libnotify-bin curl dbus-daemon libglib2.0-bin dconf-cli openssl iproute2
 
 say "Installing the agent"
 id homeguard-proxy >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin homeguard-proxy
@@ -186,8 +230,7 @@ as_kid dbus-run-session -- sh -c '
 
 say "Remote access with Tailscale"
 if ! command -v tailscale >/dev/null; then
-  read -rp "Tailscale is missing. Download and run its official installer? [y/N] " yn
-  if [[ $yn =~ ^[Yy] ]]; then
+  if yes_to HG_TAILSCALE "Tailscale is missing. Download and run its official installer?"; then
     curl -fsSL https://tailscale.com/install.sh -o /tmp/tailscale-install.sh
     sh /tmp/tailscale-install.sh
     rm -f /tmp/tailscale-install.sh
@@ -199,13 +242,18 @@ if command -v tailscale >/dev/null; then
     tailscale up || echo "Tailscale sign-in did not finish. Later: sudo tailscale up"
   fi
   if tailscale debug prefs 2>/dev/null | grep -q '"RunSSH": true'; then
-    echo "Note: Tailscale SSH is on (older versions of this installer enabled it)."
-    echo "Homeguard does not need it. To turn it off: sudo tailscale set --ssh=false"
+    echo "Remote commands (Tailscale SSH) are on. To turn them off: sudo tailscale set --ssh=false"
+  elif yes_to HG_SSH "Allow remote commands on this PC from your Tailscale account (SSH)?"; then
+    tailscale set --ssh || echo "Later: sudo tailscale set --ssh"
   fi
   tailscale serve --bg 8787 || echo "Later: sudo tailscale serve --bg 8787"
   tailscale serve status || true
 else
   echo "Skipped. The panel only works on this PC until Tailscale is set up."
+fi
+if { command -v tailscale >/dev/null || [ -n "${HG_DESKTOP:-}" ]; } && [ "$(/usr/local/sbin/homeguard desktop)" != on ] \
+  && yes_to HG_DESKTOP "Set up remote desktop, so you can log in to your own account from elsewhere?"; then
+  setup_desktop || echo "Remote desktop could not be set up. Everything else works."
 fi
 
 say "Done"

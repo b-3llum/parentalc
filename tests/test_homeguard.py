@@ -165,6 +165,23 @@ class WithFiles(unittest.TestCase):
         (home / "link").symlink_to("/bin/sh")
         self.assertEqual(hg.own_programs(str(home)), ["game.AppImage", "tool"])
 
+    def test_expired_watching_is_switched_off(self):
+        hg.write_json(hg.STATE, {"watch_until": self.clock - 1, "watch": {"password": "x"}})
+        with mock.patch.object(hg, "as_user", lambda cfg, script: CompletedProcess((), 0, "", "")), \
+                mock.patch.object(hg, "firewall", lambda cfg: CompletedProcess((), 0, "", "")):
+            self.tick()
+        st = hg.read_json(hg.STATE, {})
+        self.assertEqual(st["watch_until"], 0)
+        self.assertNotIn("watch", st)
+
+    def test_shared_port_belongs_to_the_user(self):
+        out = ("LISTEN 0 10 *:3389 *:* ino:1 sk:1 <->\n"
+               "LISTEN 0 10 *:3390 *:* uid:1001 ino:2 sk:2 <->\nLISTEN 0 10 *:8000 *:* uid:1002 ino:3 <->\n")
+        with mock.patch.object(hg, "run", lambda *a, **k: CompletedProcess(a, 0, out, "")):
+            self.assertEqual(hg.shared_port(1001), 3390)
+            self.assertIsNone(hg.shared_port(1002))
+            self.assertIsNone(hg.shared_port(100))
+
     def test_unlocking_restarts_the_grace_period(self):
         self.left = (0, "Locked by you")
         self.tick()

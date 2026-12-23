@@ -7,8 +7,9 @@ Parental controls for a kid's Ubuntu PC that you can manage from your phone.
 - **You control it from a web page.** Approve sites, give extra time, turn the internet off, or lock the PC.
 - **Your kid can ask for a site.** Requests show up on your page and you approve them with one tap.
 - **You can see what happens.** The names of sites opened or blocked are kept for 20 days, and you can list the apps on the PC.
+- **You can help from elsewhere,** if you turn it on: see the screen live, log in to your own desktop, or run commands.
 
-It does not read messages, record keys, take screenshots, or see which pages are opened inside a site. Tell your kid it's there and why. Their "Ask for a website" page also says that site names and apps are visible to you.
+It does not read messages, record keys, save screenshots, or see which pages are opened inside a site. Tell your kid it's there and why. Their "Ask for a website" page also says that site names and apps are visible to you.
 
 > **Status:** early version. The filter, firewall, hours and web page passed tests on a test machine. The installer and the screen lock have not been confirmed on a real Ubuntu desktop yet, so stay near the PC the first time you set it up.
 
@@ -45,6 +46,8 @@ It will ask for:
 | Account name | Your kid's account, from the list it shows |
 | Panel password | A new password of 10+ characters. You'll use it on your phone. Don't share it with your kid |
 | Install Tailscale? | `y` if you want to manage the PC from elsewhere |
+| Allow remote commands? | `y` if you want a terminal on the PC from elsewhere |
+| Set up remote desktop? | `y` if you want to log in to your own desktop from elsewhere |
 
 If you said yes to Tailscale, it shows a link. Open it and sign in with **your** account. It may show a second link asking you to turn on HTTPS or "Serve". Accept that too.
 
@@ -85,6 +88,7 @@ Then use your kid's account for a while. Sites often need a few helper addresses
 | See sites opened or blocked | "Activity", then pick a day |
 | See which apps are open or installed | "Apps", then **Check now** |
 | Get told about requests and blocked sites | "Phone notifications", then subscribe in the [ntfy](https://ntfy.sh) app |
+| See the screen live | **Watch the screen**, then open the address in an RDP app |
 | Change the hours or set a daily limit | "Hours", then **Save hours** |
 
 Approving `example.com` also approves everything under it, like `games.example.com`.
@@ -94,6 +98,14 @@ Your kid opens **Ask for a website** from the apps menu to send a request. They 
 **Unsaved work is lost** if the PC stays locked for 5 minutes, because your kid is then logged out. This also applies to **Lock now**, which gives no warning. Unlocking or giving extra time within those 5 minutes keeps everything open.
 
 The daily limit counts all the time your kid's account is on screen, even if they locked the screen themselves. To stop the clock, they should log out or suspend the PC.
+
+## Remote access
+
+All of this goes through Tailscale. Nothing is opened to the internet or your home network. Protect your Tailscale account with two-step sign-in, because it opens the PC.
+
+- **Watch your kid's screen.** View only, stops after an hour, and GNOME shows an icon in their top bar while you are connected. It runs inside their account, so they can turn it off.
+- **Your own desktop.** Connect an RDP app to the PC's Tailscale address, port 3389, with the user and password the installer showed. Then log in with your admin account.
+- **Commands.** Run `ssh your-admin-name@pc-name` from another device on your Tailscale account.
 
 ## If something goes wrong
 
