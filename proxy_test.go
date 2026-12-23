@@ -77,6 +77,13 @@ type rig struct {
 	site net.Listener
 	mu   sync.Mutex
 	got  bytes.Buffer
+	busy sync.RWMutex // held for reading by every connection being handled
+}
+
+// wait returns when every connection has been dealt with.
+func (r *rig) wait() {
+	r.busy.Lock()
+	defer r.busy.Unlock()
 }
 
 func (r *rig) DialContext(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -122,8 +129,13 @@ func newRig(t *testing.T) *rig {
 	}()
 	s := httptest.NewUnstartedServer(nil)
 	s.Config = r.server()
+	s.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		r.busy.RLock()
+		defer r.busy.RUnlock()
+		r.proxy.ServeHTTP(w, req)
+	})
 	s.Start()
-	t.Cleanup(s.Close)
+	t.Cleanup(func() { s.Close(); r.wait() })
 	r.addr = s.Listener.Addr().String()
 	return r
 }
@@ -133,6 +145,7 @@ func (r *rig) connect(target string, chunks ...[]byte) (int, string) {
 	r.t.Helper()
 	c, err := net.Dial("tcp", r.addr)
 	must(r.t, err)
+	defer r.wait()
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(5 * time.Second))
 	io.WriteString(c, "CONNECT "+target+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
@@ -262,6 +275,7 @@ func TestAskPage(t *testing.T) {
 		must(t, err)
 		defer res.Body.Close()
 		b, _ := io.ReadAll(res.Body)
+		r.wait()
 		return string(b)
 	}
 	if !strings.Contains(ask("wanted.org", "same-origin"), "Request sent.") || r.seen["wanted.org"].Asked == 0 {
