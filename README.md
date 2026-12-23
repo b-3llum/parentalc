@@ -1,39 +1,127 @@
-# Mint AMD black screen fix
+# parentalc
 
-A small script for Linux Mint 22.x laptops with AMD graphics that go black after login following a kernel update.
+Parental controls for a kid's Ubuntu PC that you can manage from your phone.
 
-I ran into this on a Lenovo IdeaPad Slim 3 14AMN8 (AMD Mendocino graphics) with kernel 7.0.0-30. Booting with `nomodeset` brought the desktop back, which pointed to the `amdgpu` driver.
+- **Only approved websites open.** Everything else is blocked, in every app, not just the browser.
+- **The PC has opening hours.** 9:00 to 21:00 by default. Outside those hours the screen locks.
+- **You control it from a web page.** Approve sites, give extra time, turn the internet off, or lock the PC.
+- **Your kid can ask for a site.** Requests show up on your page and you approve them with one tap.
 
-## Steps
+It does not read messages, take screenshots, or record what your kid does on approved sites. You do see the names of blocked sites they tried to open. Tell them it's there and why.
 
-1. Reboot and tap Esc once to open the GRUB menu.
-2. Open **Advanced options for Linux Mint** and pick an older kernel. Don't add `nomodeset`.
-3. If the desktop loads, run:
+> **Status:** early version. The filter, firewall, hours and web page passed tests on a test machine. The installer and the screen lock have not been confirmed on a real Ubuntu desktop yet, so stay near the PC the first time you set it up.
+
+Inside the PC, the program is called `homeguard`. That's the name you'll see in commands.
+
+## Before you start
+
+You need:
+
+- A PC with Ubuntu (made for 26.04 LTS with the standard desktop)
+- **Two accounts on it:** an admin account for you, and a standard account for your kid
+- About 20 minutes, sitting at the PC
+- A free [Tailscale](https://tailscale.com) account, if you want to manage it when you're away
+
+To check the accounts, open **Settings > System > Users**. "Administrator" must be on for you and off for your kid.
+
+## Set it up
+
+**1. Log in to your admin account** and download this project: green **Code** button, then **Download ZIP**. Extract it.
+
+**2. Open a terminal in the extracted folder.** Right-click inside the folder and choose "Open in Terminal".
+
+**3. Run the installer:**
 
 ```
-chmod +x fix-black-screen.sh
-./fix-black-screen.sh status
-sudo ./fix-black-screen.sh pin
-sudo reboot
+sudo bash install.sh
 ```
 
-If every kernel is black, boot once with `nomodeset`, run `sudo ./fix-black-screen.sh psr`, and reboot.
+It will ask for:
 
-## Commands
+| Question | What to answer |
+|---|---|
+| Your password | The one for your admin account |
+| Account name | Your kid's account, from the list it shows |
+| Panel password | A new password of 10+ characters. You'll use it on your phone. Don't share it with your kid |
+| Install Tailscale? | `y` if you want to manage the PC from elsewhere |
 
-| Command | What it does |
-| --- | --- |
-| `status` | Shows kernel and GPU info, changes nothing |
-| `pin` | Makes the running kernel the default and holds kernel updates |
-| `psr` | Turns off panel self refresh with `amdgpu.dcdebugmask=0x10` |
-| `undo` | Removes the settings above and allows kernel updates again |
+If you said yes to Tailscale, it shows a link. Open it and sign in with **your** account. It may show a second link asking you to turn on HTTPS or "Serve". Accept that too.
 
-`pin` refuses to run if you booted with `nomodeset` or if `amdgpu` isn't active.
+**4. Restart the PC.**
 
-## Good to know
+## Connect your phone
 
-`pin` also holds back kernel security updates. Run `undo` once in a while and test the newest kernel.
+1. Install the Tailscale app and sign in with the same account.
+2. On the PC, run `sudo tailscale serve status`. It shows an address that starts with `https://` and ends with `.ts.net`.
+3. Open that address on your phone, enter the panel password, and add the page to your home screen.
+4. On the [Tailscale machines page](https://login.tailscale.com/admin/machines), open the menu next to the PC and choose **Disable key expiry**. Otherwise you could lose access after a few months.
 
-## Testing status
+On the PC itself, the page is at <http://127.0.0.1:8787>, from the admin account only.
 
-The script has only been tested against a simulated GRUB and apt setup so far, not on the laptop itself. The `psr` option is a known workaround for some AMD laptops, but it isn't confirmed on this model.
+## Check that it works
+
+Do this before you leave the PC.
+
+- [ ] Your admin account still logs in and gets online
+- [ ] In your kid's account, Wikipedia opens
+- [ ] In your kid's account, a random site does not open
+- [ ] Your page opens on your phone **with Wi-Fi off**
+- [ ] "Lock now" locks your kid's screen, and their password is refused
+- [ ] "Unlock" lets them back in
+- [ ] The top of your page says "Protection running"
+
+Then use your kid's account for a while. Sites often need a few helper addresses for images or logins, and those appear under "Blocked and requested" so you can approve them.
+
+## Day to day
+
+| You want to | Do this |
+|---|---|
+| Allow a site | Type it under "Approved websites", or tap **Approve** on a request |
+| Allow a group of sites | Tick it under "Bundles" |
+| Give more time | **Give 30 min** |
+| Cut the internet but keep the PC usable | **Turn internet off** |
+| Close the PC now | **Lock now** |
+| Change the hours or set a daily limit | "Hours", then **Save hours** |
+
+Approving `example.com` also approves everything under it, like `games.example.com`.
+
+Your kid opens **Ask for a website** from the apps menu to send a request. They get a warning 15, 5 and 1 minutes before the PC locks.
+
+## If something goes wrong
+
+**No site opens in your kid's account, even approved ones.** In their account, go to **Settings > Network > Proxy**, choose **Manual**, and set both HTTP and HTTPS to `127.0.0.1`, port `3128`.
+
+**An approved site looks broken.** Approve the related addresses under "Blocked and requested", then reload.
+
+**An app hangs instead of saying "blocked".** It ignores the filter settings, so it can't get online at all. That's expected.
+
+**Your phone can't open the page.** Check that the PC is on and online, and that Tailscale is connected on the phone.
+
+**You forgot the panel password.** On the PC, run:
+
+```
+sudo homeguard passwd
+sudo systemctl restart homeguard
+```
+
+**You want to check it from a terminal.** Run `sudo homeguard status`. Running `homeguard` alone lists the other commands.
+
+## Update or remove it
+
+To update, download the new version and run `sudo bash install.sh` again. Your settings are kept.
+
+To remove it, which also unlocks your kid's account:
+
+```
+sudo bash install.sh uninstall
+```
+
+## What it can't do
+
+- It only covers this PC. Phones, tablets and consoles need their own controls.
+- Someone could start the PC from a USB stick and skip all of this. Set a BIOS password and turn off USB boot.
+- It can't judge what's inside an approved site. Be careful with YouTube, games and anything with chat.
+
+## Also in this repo
+
+[`black-screen-fix`](black-screen-fix/) is a separate script for Linux Mint laptops with AMD graphics that go black after login. The parental controls don't need it.
