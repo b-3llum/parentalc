@@ -26,7 +26,7 @@ button.go{background:var(--go);color:var(--on);border-color:var(--go)}button.bad
 .seg [aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--go);font-weight:650}
 #modes [aria-pressed=true].bad{color:var(--bad)}
 ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:var(--s1);padding:var(--s1) 0;min-height:48px}li+li{border-top:1px solid var(--line)}
-li>span{flex:1;min-width:0}li.ask{flex-wrap:wrap;justify-content:flex-end}li.ask>span{flex:1 0 9.5rem;max-width:100%}small{color:var(--dim);display:block;font-size:var(--small);font-variant-numeric:tabular-nums}.tag{color:var(--go);font-weight:600}.off{color:var(--bad)!important}
+li>span{flex:1;min-width:0}li.ask{display:grid;grid-template-columns:1fr 1fr;padding:var(--s2) 0}li.ask:first-child{padding-top:0}li.ask:last-child{padding-bottom:0}li.ask>span{grid-column:1/-1}li.ask button{min-height:44px}small{color:var(--dim);display:block;font-size:var(--small);font-variant-numeric:tabular-nums}.tag{color:var(--go);font-weight:600}.off{color:var(--bad)!important}
 form.add{display:grid;grid-template-columns:1fr auto;gap:var(--s1)}form.add+ul{margin-top:var(--s1)}
 label{color:var(--dim);font-size:var(--small)}label input,label select{color:var(--ink);font-size:1rem;margin-top:.25rem}
 fieldset{border:0;padding:0;margin:0 0 var(--s3);display:grid;grid-template-columns:1fr 1fr;gap:var(--s1)}legend{padding:0 0 var(--s1);font-weight:600}fieldset label:last-child{grid-column:1/-1}
@@ -125,7 +125,7 @@ function btn(x,c,f,label){const b=el('button',x,c);b.type='button';b.onclick=()=
 function fill(id,items,make,empty){const key=JSON.stringify(items);if(drawn[id]===key)return;drawn[id]=key;$(id).replaceChildren(...(items.length?items.map(make):[el('li',empty,'hint')]))}
 const approve=(h,b)=>act({op:'allow',host:h},h+' approved',()=>act({op:'deny',host:h.replace(/^www\./,'')},'Approval taken back'),b);
 function ask(e){const l=el('li',null,'ask'),s=el('span',e.host);if(!e.asked)s.append(el('small',e.n===1?'Tried once':'Tried '+e.n+' times'));
-  l.append(s,btn('Hide','plain',b=>act({op:'dismiss',host:e.host},'',null,b),'Hide '+e.host),btn('Approve',e.asked?'go':'',b=>approve(e.host,b),'Approve '+e.host));return l}
+  l.append(s,btn('Hide','',b=>act({op:'dismiss',host:e.host},'',null,b),'Hide '+e.host),btn('Approve',e.asked?'go':'',b=>approve(e.host,b),'Approve '+e.host));return l}
 function draw(force){
   if(force)for(const k in drawn)delete drawn[k];
   const bad=Object.keys(S.health).filter(k=>!S.health[k]),mode=S.paused?'off':S.open?'all':'list';
