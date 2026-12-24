@@ -6,7 +6,7 @@ li{display:flex;justify-content:space-between;align-items:center;padding:.55rem 
 span,a{overflow-wrap:anywhere}a{color:#1d5c42}input{flex:1;min-width:0}input,button{font:inherit;padding:.5rem .8rem;border-radius:8px;border:1px solid #8fa398}
 button{background:#1d5c42;color:#fff;border-color:#1d5c42;cursor:pointer}.note{font-weight:600}em{color:#4c6157}</style>
 <h1>Ask for a website</h1><p>Only approved websites open on this computer. Need another one? Ask here.</p>
-<p>The names of the sites you open or try to open are kept for 20 days. The person who manages this computer can see them, and which apps are on it. They can also view this screen; an icon in the top bar shows when someone is connected.</p>
+<p>The names of the sites you open or try to open are kept for 20 days. The person who manages this computer can see them, how long you use it, and which apps are on it. They can also view this screen; an icon in the top bar shows when someone is connected.</p>
 {{if .Paused}}<p class=note>The internet is paused right now.</p>{{else if .Open}}<p class=note>All websites are open until {{.Open}}.</p>{{end}}<p class=note role=status>{{.Msg}}</p>
 <form method=post action=/ask><input name=host aria-label="Website" placeholder="example.com" required><button>Ask</button></form>
 {{if .Yes}}<h2>Approved</h2><ul>{{range .Yes}}<li><a href="https://{{.}}/">{{.}}</a></li>{{end}}</ul>{{end}}

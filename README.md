@@ -6,10 +6,10 @@ Parental controls for a kid's Ubuntu PC that you can manage from your phone.
 - **The PC has opening hours.** 9:00 to 21:00 by default. Outside those hours the screen locks, and 5 minutes later your kid is logged out.
 - **You control it from a web page.** Approve sites, give extra time, turn the internet off, or lock the PC.
 - **Your kid can ask for a site.** Requests show up on your page and you approve them with one tap.
-- **You can see what happens.** The names of sites opened or blocked are kept for 20 days, and you can list the apps on the PC.
+- **You can see what happens.** The names of sites opened or blocked are kept for 20 days, and so are screen time and how busy the PC was, as charts. You can also list the apps on the PC.
 - **You can help from elsewhere,** if you turn it on: see the screen live, log in to your own desktop, or run commands.
 
-It does not read messages, record keys, save screenshots, or see which pages are opened inside a site. Tell your kid it's there and why. Their "Ask for a website" page also says that site names and apps are visible to you.
+It does not read messages, record keys, save screenshots, or see which pages are opened inside a site. Tell your kid it's there and why. Their "Ask for a website" page also says that site names, screen time and apps are visible to you.
 
 > **Status:** early version. Every change is installed and tested automatically on Ubuntu 26.04, including the filter, firewall, lock and remote desktop. Stay near the PC the first time you set it up.
 
@@ -89,7 +89,8 @@ Then use your kid's account for a while. Sites often need a few helper addresses
 | Lock the PC now | **Lock now** |
 | Say something on their screen | **Send a message to the screen** |
 | End their session or turn the PC off | **Log out** or **Shut down**, then tap again |
-| See sites opened or blocked | "Activity", then pick a day |
+| See screen time, top websites and how the PC is doing | "Activity", then **Today**, **7 days** or **20 days**. Slide a finger over a chart to read a value |
+| See sites opened or blocked | "Activity", "All websites, by day" |
 | See which apps are open or installed | "Activity", "Apps", then **Check now** |
 | Get told about requests and blocked sites | "Settings", "Phone notifications", then subscribe in the [ntfy](https://ntfy.sh) app and tap **Send a test** |
 | See the screen live | "Watch the screen", **Start watching**, then open the address in an RDP app |

@@ -1,13 +1,11 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -86,30 +84,17 @@ func readLog(day string) []logRow {
 	if !slices.Contains(logDays(), day) {
 		return rows
 	}
-	f, err := os.Open(logPath(day))
-	if err != nil {
-		return rows
-	}
-	defer f.Close()
-	index := map[string]int{}
-	for sc := bufio.NewScanner(f); sc.Scan(); {
-		p := strings.Split(sc.Text(), " ")
-		if len(p) != 3 || (p[1] != "A" && p[1] != "B") || !validHost(p[2]) {
-			continue
-		}
-		t, err := strconv.ParseInt(p[0], 10, 64)
-		if err != nil {
-			continue
-		}
-		clock := time.Unix(t, 0).Format("15:04")
-		i, known := index[p[1]+p[2]]
+	index := map[visit]int{}
+	eachVisit(day, func(v visit) {
+		clock, key := time.Unix(v.t, 0).Format("15:04"), visit{ok: v.ok, host: v.host}
+		i, known := index[key]
 		if !known {
 			i = len(rows)
-			index[p[1]+p[2]] = i
-			rows = append(rows, logRow{Host: p[2], OK: p[1] == "A", First: clock})
+			index[key] = i
+			rows = append(rows, logRow{Host: v.host, OK: v.ok, First: clock})
 		}
-		rows[i].Last, rows[i].last = clock, t
-	}
+		rows[i].Last, rows[i].last = clock, v.t
+	})
 	slices.SortStableFunc(rows, func(a, b logRow) int { return int(b.last - a.last) })
 	return rows[:min(len(rows), 500)]
 }

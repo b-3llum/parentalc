@@ -480,6 +480,10 @@ func (p *panel) handler() http.Handler {
 		}
 		reply(w, http.StatusOK, map[string]any{"days": days, "day": day, "rows": readLog(day)})
 	})
+	private("GET /api/stats", func(w http.ResponseWriter, r *http.Request) {
+		days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+		reply(w, http.StatusOK, buildStats(max(1, min(days, keepDays))))
+	})
 	private("GET /api/apps", func(w http.ResponseWriter, _ *http.Request) {
 		cfg, err := readJSON[config](configFile())
 		if err != nil {
@@ -516,6 +520,7 @@ func runAgent() error {
 		fmt.Fprintln(os.Stderr, "panel:", err) // the lock matters more than the panel
 	}
 	go notifier()
+	go recorder()
 	if err != nil {
 		loop(tick, nil)
 	}

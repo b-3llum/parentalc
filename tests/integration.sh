@@ -145,11 +145,18 @@ sed -i 's/^{/{"grace": 8,/' /etc/homeguard/config.json
 install -o kid1 -m 755 "$(readlink -f "$(command -v gnusleep || command -v sleep)")" /home/kid1/sleep
 printf '[Desktop Entry]\nName=Test Game\n' > /usr/share/applications/test-game.desktop
 login kid1 /home/kid1/sleep; check "kid session starts" soon has_session kid1
+stats_line() { grep -Eq '^[0-9]+ [0-9]+ [0-9.]+ [1-9][0-9.]* [0-9.]+ [0-9]+$' /var/lib/homeguard/stats-"$(date +%F)".txt; }
+check "statistics are recorded" eventually stats_line
+cat /var/lib/homeguard/stats-*.txt
+check "statistics are private" fails as kid1 ls /var/lib/homeguard
 sleep 1; panel_get() { curl -sf -b /tmp/jar "http://127.0.0.1:8787/api/$1"; }
 panel_get apps > /tmp/apps; cut -c1-300 /tmp/apps
 check "app list: running" grep -q '"running":\[[^]]*"/home/kid1/' /tmp/apps
 check "app list: own folder, newest first" grep -q '"own":\["sleep"' /tmp/apps
 check "app list: installed" grep -q '"installed":\[[^]]*"Test Game"' /tmp/apps
+panel_get 'stats?days=7' > /tmp/stats; cut -c1-300 /tmp/stats
+check "statistics: sites" grep -q '"opened":\[[^]]*"example.com"' /tmp/stats
+check "statistics: computer" grep -Eq '"mem":\[[^]]*[1-9]' /tmp/stats
 check "app list needs signing in" code 401 http://127.0.0.1:8787/api/apps
 START=$(date +%s%N); panel act '{"op":"lock","on":true}' >/dev/null
 check "lock takes effect" soon expired kid1

@@ -2,15 +2,15 @@
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name=theme-color content="#f2f5f3" media="(prefers-color-scheme:light)"><meta name=theme-color content="#101613" media="(prefers-color-scheme:dark)">
 <meta name=mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-capable content=yes><title>Homeguard</title><style>
-:root{color-scheme:light dark;--bg:#f2f5f3;--card:#fff;--ink:#15211b;--dim:#52635a;--line:#d5dfd9;--go:#1d5c42;--on:#fff;--bad:#a8321f;--soft:#e3ede7;
+:root{color-scheme:light dark;--bg:#f2f5f3;--card:#fff;--ink:#15211b;--dim:#52635a;--line:#d5dfd9;--go:#1d5c42;--on:#fff;--bad:#a8321f;--soft:#e3ede7;--chart:#2f8a63;
 --s1:.5rem;--s2:.75rem;--s3:1rem;--s4:1.5rem;--r:16px;--r2:10px;--small:.875rem}
-@media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19211d;--ink:#e6eee9;--dim:#a3b5ab;--line:#2e3a34;--go:#7cc9a3;--on:#0d1a13;--bad:#f0907d;--soft:#24302a}}
+@media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19211d;--ink:#e6eee9;--dim:#a3b5ab;--line:#2e3a34;--go:#7cc9a3;--on:#0d1a13;--bad:#f0907d;--soft:#24302a;--chart:#3f9f75}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
-main{max-width:34rem;margin:auto;padding:calc(var(--s3) + env(safe-area-inset-top)) calc(var(--s3) + env(safe-area-inset-right)) calc(6.5rem + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left))}
+main{max-width:34rem;margin:auto;padding:env(safe-area-inset-top) calc(var(--s3) + env(safe-area-inset-right)) calc(6.5rem + env(safe-area-inset-bottom)) calc(var(--s3) + env(safe-area-inset-left))}
 h1,h2,h3,p{margin:0}h1{font-size:1rem;font-weight:600}h2{font-size:1.0625rem;margin-bottom:var(--s2);text-wrap:balance}h3{font-size:var(--small);color:var(--dim);margin:var(--s3) 0 0}p{text-wrap:pretty}
-header{display:flex;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s3);font-size:var(--small)}#health{color:var(--dim);text-align:right}
-section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--s3);margin-bottom:var(--s3)}
+header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:3.25rem;margin:0 -.25rem var(--s1);padding:var(--s1) .25rem;background:var(--bg);font-size:var(--small);font-variant-numeric:tabular-nums}body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--bg);z-index:1}header{top:env(safe-area-inset-top)}#health{color:var(--dim);text-align:right}
+section,.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--s3);margin-bottom:var(--s3)}
 .hint{color:var(--dim);font-size:var(--small)}h2+.hint{margin:-.5rem 0 0}.hint+*{margin-top:var(--s2)!important}
 #big{font-size:clamp(2.6rem,13vw,3.6rem);font-weight:650;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
 #sub{color:var(--dim);margin:var(--s1) 0 var(--s3);font-variant-numeric:tabular-nums}
@@ -43,9 +43,23 @@ nav a[aria-current]{color:var(--go)}nav svg{width:24px;height:24px;fill:none;str
 #msg.on{opacity:1;transform:none;pointer-events:auto}#msg button{border:0;color:inherit;text-decoration:underline;min-height:44px}
 #lost{border-color:var(--bad);color:var(--bad);font-weight:550}
 #login{margin-top:18vh}#login form{display:grid;gap:var(--s2)}
-#wait{height:14rem;opacity:.6}.scroll{max-height:22rem;overflow:auto;overscroll-behavior:contain}
+#wait{height:14rem;opacity:.6;margin-top:3.75rem}.scroll{max-height:22rem;overflow:auto;overscroll-behavior:contain}
 .access{display:grid;grid-template-columns:auto 1fr;gap:.25rem var(--s2);margin:0}.access+button{margin-top:var(--s2)}.access dt{color:var(--dim)}.access dd{margin:0;font-family:ui-monospace,monospace;user-select:all}
 @media(prefers-reduced-motion:reduce){*,*::before{transition-property:opacity,background-color!important}button:active{transform:none}}
+.card>summary{display:flex;align-items:center;gap:var(--s1);min-height:56px;margin:calc(-1*var(--s3));padding:var(--s1) var(--s3);border-radius:var(--r);cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none}
+.card>summary::-webkit-details-marker{display:none}.card>summary h2{margin:0;flex:none;max-width:70%}.card[open]>summary{margin-bottom:0}
+.peek{flex:1;min-width:0;text-align:right;color:var(--dim);font-size:var(--small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.card[open]>summary .peek{visibility:hidden}
+.card>summary svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease-out}.card[open]>summary svg{transform:rotate(180deg)}
+.more{width:100%;border-color:transparent;color:var(--go)}li.more-row{padding:0}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s1);margin:0 0 var(--s1)}.tiles div{min-width:0;display:flex;flex-direction:column-reverse;justify-content:flex-end}.tiles dd{margin:0;font-size:1.375rem;font-weight:650;letter-spacing:-.01em;line-height:1.2}.tiles dt{color:var(--dim);font-size:.8125rem;line-height:1.3}
+#charts{transition:opacity .15s}#charts.busy{opacity:.5}#range{background:var(--card);border:1px solid var(--line);margin-bottom:var(--s3)}#range [aria-pressed=true]{background:var(--soft)}
+.plot h3{display:flex;justify-content:space-between;gap:var(--s1);margin:var(--s3) 0 .25rem;color:var(--ink);font-weight:600}.plot output{color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums;text-align:right}
+.plot svg{display:block;width:100%;touch-action:pan-y;border-radius:4px;overflow:visible}.plot text{fill:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}.plot .cap{fill:var(--ink);font-weight:600}
+.grid{stroke:var(--line);stroke-width:1}.bar{fill:var(--chart)}.dim .bar:not(.hit){opacity:.45}.wash{fill:var(--chart);opacity:.1}.line{fill:none;stroke:var(--chart);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.cross{stroke:var(--dim);stroke-width:1}.dot{fill:var(--chart);stroke:var(--card);stroke-width:2}
+li.rank{display:grid;grid-template-columns:1fr auto;gap:.3rem var(--s2);min-height:0;padding:var(--s1) 0;border:0;font-variant-numeric:tabular-nums}li.rank i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-width:4px}li.rank.no i{background:var(--bad)}
+.nums{margin-top:var(--s1)}.nums summary{min-height:44px;display:flex;align-items:center;color:var(--go);font-weight:550;font-size:var(--small);cursor:pointer;list-style:none}.nums summary::-webkit-details-marker{display:none}.nums div{max-height:18rem;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:var(--small);font-variant-numeric:tabular-nums}th,td{text-align:right;padding:.4rem 0 .4rem .5rem;border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left;padding-left:0}th{color:var(--dim);font-weight:550;position:sticky;top:0;background:var(--card)}
+@media(min-width:60rem){main,nav div{max-width:64rem}#login,#wait{max-width:34rem;margin-inline:auto}[data-tab]:not([data-tab=activity]),#charts{columns:2;column-gap:var(--s3)}[data-tab]>section,[data-tab]>.card,#charts>.card{break-inside:avoid}}
 </style></head><body><main>
 <section id=wait aria-label="Loading"></section>
 <section id=login hidden><h2>Sign in to Homeguard</h2><form><label>Password<input type=password id=pw autocomplete=current-password required></label><button class=go>Sign in</button></form></section>
@@ -59,35 +73,41 @@ nav a[aria-current]{color:var(--go)}nav svg{width:24px;height:24px;fill:none;str
 <h3 id=timelabel>Give more time</h3><div class=row style="margin-top:.5rem"><button data-bonus=15>+15 min</button><button data-bonus=30>+30 min</button><button data-bonus=60>+1 hour</button></div>
 <button class="wide plain" id=endbonus hidden>Take back the extra time</button></section>
 <section id=requests hidden><h2>Asked for</h2><ul id=asked></ul></section>
-<section><h2>Internet</h2><div class="row seg" id=modes role=group aria-label="Internet"><button data-mode=off class=bad>Off</button><button data-mode=list>Approved</button><button data-mode=all>All sites</button></div>
+<details class=card data-key=net open><summary><h2>Internet</h2><span class=peek id=p-net></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><div class="row seg" id=modes role=group aria-label="Internet"><button data-mode=off class=bad>Off</button><button data-mode=list>Approved</button><button data-mode=all>All sites</button></div>
 <p class=hint id=nethint style="margin-top:.75rem"></p>
-<div class=row id=howlong hidden><button data-open=15>15 min</button><button data-open=30>30 min</button><button data-open=60>1 hour</button><button data-open=120>2 hours</button></div></section>
-<section><h2>Send a message to the screen</h2><form class=add id=message><input id=text maxlength=300 aria-label="Message" placeholder="Dinner in 10 minutes" autocomplete=off required><button>Send</button></form></section>
-<section><h2>Watch the screen</h2><p class=hint id=watchhint></p><dl class=access id=access hidden></dl><button class=wide id=watch></button></section>
-<section><h2>Computer</h2><p class=hint>Unsaved work is lost with both.</p><div class=row><button class=bad data-sure=logout data-done="Logged out">Log out</button><button class=bad data-sure=poweroff data-done="Shutting down">Shut down</button></div></section>
+<div class=row id=howlong hidden><button data-open=15>15 min</button><button data-open=30>30 min</button><button data-open=60>1 hour</button><button data-open=120>2 hours</button></div></details>
+<details class=card data-key=message open><summary><h2>Send a message</h2><span class=peek id=p-message></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><form class=add id=message><input id=text maxlength=300 aria-label="Message" placeholder="Shown on their screen" autocomplete=off required><button>Send</button></form></details>
+<details class=card data-key=watch><summary><h2>Watch the screen</h2><span class=peek id=p-watch></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><p class=hint id=watchhint></p><dl class=access id=access hidden></dl><button class=wide id=watch></button></details>
+<details class=card data-key=power><summary><h2>Log out or shut down</h2><span class=peek id=p-power></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><p class=hint>Unsaved work is lost with both.</p><div class=row><button class=bad data-sure=logout data-done="Logged out">Log out</button><button class=bad data-sure=poweroff data-done="Shutting down">Shut down</button></div></details>
 </div>
 
 <div data-tab=sites hidden>
 <section><h2>Approve a website</h2><form class=add id=add><input id=host aria-label="Website" placeholder="example.com" inputmode=url autocapitalize=none autocorrect=off spellcheck=false autocomplete=off required><button class=go>Approve</button></form></section>
-<section><h2>Blocked recently</h2><ul id=seen></ul></section>
-<section><h2>Groups of sites</h2><ul id=bundles></ul></section>
-<section><h2>Approved one by one</h2><ul id=sites></ul></section>
+<details class=card data-key=seen open><summary><h2>Blocked recently</h2><span class=peek id=p-seen></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><ul id=seen></ul></details>
+<details class=card data-key=groups open><summary><h2>Groups of sites</h2><span class=peek id=p-groups></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><ul id=bundles></ul></details>
+<details class=card data-key=sites><summary><h2>Approved one by one</h2><span class=peek id=p-sites></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><ul id=sites></ul></details>
 </div>
 
 <div data-tab=activity hidden>
-<section><h2>Websites</h2><select id=day aria-label="Day"></select>
+<div class="row seg" id=range role=group aria-label="Period"><button data-days=1 aria-pressed=true>Today</button><button data-days=7 aria-pressed=false>7 days</button><button data-days=20 aria-pressed=false>20 days</button></div>
+<div id=charts class=busy>
+<details class=card data-key=screen open><summary><h2>Screen time</h2><span class=peek id=p-screen></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><dl class=tiles id=tiles></dl><div class=plot id=c-screen></div><p class=hint id=since hidden></p><details class=nums><summary>Show the numbers</summary><div><table id=t-screen></table></div></details></details>
+<details class=card data-key=top open><summary><h2>Top websites</h2><span class=peek id=p-top></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><p class=hint>Counted at most once every 5 minutes.</p><h3>Opened most</h3><ul id=opened></ul><h3>Blocked most</h3><ul id=blocked></ul></details>
+<details class=card data-key=pc open><summary><h2>Computer</h2><span class=peek id=p-pc></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><dl class=tiles id=pctiles></dl><div class=plot id=c-cpu></div><div class=plot id=c-mem></div><div class=plot id=c-net></div><div class=plot id=c-temp></div><details class=nums><summary>Show the numbers</summary><div><table id=t-pc></table></div></details></details>
+</div>
+<details class=card data-key=log><summary><h2>All websites, by day</h2><span class=peek id=p-log></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><select id=day aria-label="Day"></select>
 <div class="row seg" id=filter role=group aria-label="Show" style="margin:.5rem 0"><button data-show=all aria-pressed=true>All</button><button data-show=ok aria-pressed=false>Opened</button><button data-show=no aria-pressed=false>Blocked</button></div>
-<ul id=log><li>Loading</li></ul></section>
-<section><h2>Apps</h2><p class=hint>What is open, installed, or saved in their own folder.</p><button class=wide id=scan>Check now</button><div id=apps></div></section>
+<ul id=log><li>Loading</li></ul></details>
+<details class=card data-key=apps><summary><h2>Apps</h2><span class=peek id=p-apps></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><p class=hint>What is open, installed, or saved in their own folder.</p><button class=wide id=scan>Check now</button><div id=apps></div></details>
 </div>
 
 <div data-tab=settings hidden>
-<section><h2>Hours</h2><form id=hours>
+<details class=card data-key=hours open><summary><h2>Hours</h2><span class=peek id=p-hours></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><form id=hours>
 <fieldset><legend>Monday to Friday</legend><label>From<input type=time name=week-start required></label><label>To<input type=time name=week-end required></label><label>Daily limit in minutes (0 for none)<input type=number inputmode=numeric name=week-cap min=0 max=1440></label></fieldset>
 <fieldset><legend>Weekend</legend><label>From<input type=time name=weekend-start required></label><label>To<input type=time name=weekend-end required></label><label>Daily limit in minutes (0 for none)<input type=number inputmode=numeric name=weekend-cap min=0 max=1440></label></fieldset>
-<button class="go wide" id=save disabled>Save hours</button></form></section>
-<section><h2>Phone notifications</h2><p class=hint>For requests and blocked sites. Messages pass through ntfy.sh.</p><select id=notify aria-label="Phone notifications"><option value=off>Off</option><option value=plain>On, without site names</option><option value=names>On, with site names</option></select>
-<div id=topicbox hidden><p class=hint style="margin-top:.75rem">Install the ntfy app and subscribe to this name. Keep it private.</p><dl class=access><dt>Topic</dt><dd id=topic></dd></dl><button class=wide id=testnotify>Send a test</button></div></section>
+<button class="go wide" id=save disabled>Save hours</button></form></details>
+<details class=card data-key=notify><summary><h2>Phone notifications</h2><span class=peek id=p-notify></span><svg viewBox="0 0 24 24" aria-hidden=true><path d="m6 9 6 6 6-6"/></svg></summary><p class=hint>For requests and blocked sites. Messages pass through ntfy.sh.</p><select id=notify aria-label="Phone notifications"><option value=off>Off</option><option value=plain>On, without site names</option><option value=names>On, with site names</option></select>
+<div id=topicbox hidden><p class=hint style="margin-top:.75rem">Install the ntfy app and subscribe to this name. Keep it private.</p><dl class=access><dt>Topic</dt><dd id=topic></dd></dl><button class=wide id=testnotify>Send a test</button></div></details>
 <section><h2>This device</h2><button class=wide id=signout>Sign out</button></section>
 </div>
 </div></main>
@@ -100,7 +120,7 @@ nav a[aria-current]{color:var(--go)}nav svg{width:24px;height:24px;fill:none;str
 <div id=msg role=status><span></span><button hidden>Undo</button></div>
 <script>
 const $=i=>document.getElementById(i),all=q=>document.querySelectorAll(q);
-let S=null,dirty=false,picking=false,rows=[],show='all',timer,lastSeen='',logAt=0;
+let S=null,dirty=false,picking=false,rows=[],show='all',timer,lastSeen='',logAt=0,T=null,days=1,statsAt=0;
 const drawn={};
 function say(text,undo){const m=$('msg'),b=m.lastChild;m.firstChild.textContent=text;b.hidden=!undo;b.onclick=()=>{m.classList.remove('on');undo()};
   m.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>m.classList.remove('on'),undo?6000:3500)}
@@ -110,7 +130,7 @@ async function api(path,body){
   let d;try{d=await r.json()}catch(e){throw Object.assign(Error('The computer cannot be reached'),{lost:true})}
   if(r.status===401&&path!=='/api/login')signedOut();
   if(!r.ok)throw Error(d.error);return d}
-function signedOut(){S=null;for(const k in drawn)delete drawn[k];$('app').hidden=$('tabs').hidden=$('wait').hidden=true;$('login').hidden=false}
+function signedOut(){S=T=null;statsAt=logAt=0;for(const k in drawn)delete drawn[k];$('app').hidden=$('tabs').hidden=$('wait').hidden=true;$('login').hidden=false}
 // Runs an action. The button that started it is off until the computer has answered.
 async function act(body,done,undo,b){if(b)b.disabled=true;
   try{S=await api('/api/act',body);draw();if(done)say(done,undo);return true}catch(e){say(e.message);if(S)draw(true);return false}finally{if(b)b.disabled=false}}
@@ -118,11 +138,19 @@ async function load(){try{const first=!S;S=await api('/api/state');$('login').hi
     lastSeen=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});draw();if(first)tab()}
   catch(e){if(!e.lost)return;if(S){$('lost').hidden=false;$('lost').textContent='The computer cannot be reached. It may be off or asleep. Last update: '+lastSeen+'.'}
     else{$('wait').style.height='auto';$('wait').textContent='The computer cannot be reached. Trying again.'}}}
-const dur=m=>m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';
+const dur=m=>m>=60?Math.floor(m/60)+'\u00a0h'+(m%60?'\u00a0'+String(m%60).padStart(2,'0'):''):m+'\u00a0min';
 function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
 function btn(x,c,f,label){const b=el('button',x,c);b.type='button';b.onclick=()=>f(b);if(label)b.setAttribute('aria-label',label);return b}
 // Redraws a list only when it changed, so a refresh never moves things under your thumb.
-function fill(id,items,make,empty){const key=JSON.stringify(items);if(drawn[id]===key)return;drawn[id]=key;$(id).replaceChildren(...(items.length?items.map(make):[el('li',empty,'hint')]))}
+const wide=new Set();
+function fill(id,items,make,empty,cap=6){const long=items.length>cap+1,key=JSON.stringify([items,wide.has(id)]);if(drawn[id]===key)return;drawn[id]=key;
+  const out=items.length?(long&&!wide.has(id)?items.slice(0,cap):items).map(make):[el('li',empty,'hint')];
+  if(long){const l=el('li',null,'more-row');l.append(btn(wide.has(id)?'Show fewer':'Show all '+items.length,'more',()=>{wide.has(id)?wide.delete(id):wide.add(id);fill(id,items,make,empty,cap)}));out.push(l)}
+  $(id).replaceChildren(...out)}
+// Cards remember on this phone whether they are open. The title of a closed card says what matters.
+const peek=(k,t)=>{$('p-'+k).textContent=t};
+for(const d of all('.card')){const k='hg-'+d.dataset.key;try{const v=localStorage.getItem(k);if(v)d.open=v==='1'}catch(e){}
+  d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0')}catch(e){}if(d.open&&T&&d.closest('#charts'))drawStats()})}
 const approve=(h,b)=>act({op:'allow',host:h},h+' approved',()=>act({op:'deny',host:h.replace(/^www\./,'')},'Approval taken back'),b);
 function ask(e){const l=el('li',null,'ask'),s=el('span',e.host);if(!e.asked)s.append(el('small',e.n===1?'Tried once':'Tried '+e.n+' times'));
   l.append(s,btn('Hide','',b=>act({op:'dismiss',host:e.host},'',null,b),'Hide '+e.host),btn('Approve',e.asked?'go':'',b=>approve(e.host,b),'Approve '+e.host));return l}
@@ -130,7 +158,7 @@ function draw(force){
   if(force)for(const k in drawn)delete drawn[k];
   const bad=Object.keys(S.health).filter(k=>!S.health[k]),mode=S.paused?'off':S.open?'all':'list';
   $('who').textContent=S.user+(S.online?' is on the computer':' is not on the computer');
-  $('health').textContent=bad.length?bad.join(' and ')+' not running':'Protection running';$('health').className=bad.length?'off':'';
+  $('health').textContent=bad.length?bad.join(' and ')+' not running':here()==='now'?'Protection running':S.why?'Locked':dur(S.left)+' left';$('health').className=bad.length?'off':'';
   $('big').textContent=S.why?'Locked':dur(S.left)+' left';
   $('sub').textContent=(S.why?S.why+'. ':S.extra?'Extra time is running. ':'')+'Used today: '+dur(S.used)+'.';
   $('lock').textContent=S.locked?'Unlock':'Lock now';$('lock').className='wide go';$('lock').hidden=!!S.why&&!S.locked;
@@ -138,23 +166,75 @@ function draw(force){
   for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',picking?b.dataset.mode==='all':b.dataset.mode===mode);
   $('howlong').hidden=!picking;
   $('nethint').textContent=picking?'Open every website for how long? It goes back to approved sites by itself.':S.paused?'No website opens.':S.open?'Every website opens for '+dur(S.open)+' more. Search stays on safe mode.':'Only approved websites open.';
-  const asked=S.seen.filter(e=>e.asked);$('requests').hidden=!asked.length;fill('asked',asked,ask,'');
+  const other=S.seen.filter(e=>!e.asked).length,groups=S.bundles.filter(b=>b.on).length;
+  peek('net',mode==='off'?'Off':mode==='all'?'All sites, '+dur(S.open):'Approved sites');peek('watch',S.watch?'On':'');peek('seen',other||'None');peek('groups',groups+' on');peek('sites',S.sites.length||'None');
+  peek('hours',S.week.start+' to '+S.week.end);peek('notify',S.notify==='off'?'Off':'On');
+  const asked=S.seen.filter(e=>e.asked);$('requests').hidden=!asked.length;fill('asked',asked,ask,'',99);
   let c=$('count');if(!asked.length)c&&c.remove();else{if(!c){c=el('span');c.id='count';document.querySelector('nav a').append(c)}c.textContent=asked.length;c.setAttribute('aria-label',asked.length+' requests')}
   fill('seen',S.seen.filter(e=>!e.asked),ask,'Nothing blocked recently.');
   fill('sites',S.sites,h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',b=>act({op:'deny',host:h},h+' removed',()=>act({op:'allow',host:h,quiet:true},h+' is back'),b),'Remove '+h));return l},'None yet. Groups are listed above.');
-  fill('bundles',S.bundles,b=>{const l=el('li'),a=el('label',null,'switch'),i=el('input');i.type='checkbox';i.checked=b.on;i.onchange=()=>act({op:'bundle',id:b.id,on:i.checked},b.name+(i.checked?' on':' off'));a.append(el('span',b.name),i);l.append(a);return l},'');
+  fill('bundles',S.bundles,b=>{const l=el('li'),a=el('label',null,'switch'),i=el('input');i.type='checkbox';i.checked=b.on;i.onchange=()=>act({op:'bundle',id:b.id,on:i.checked},b.name+(i.checked?' on':' off'));a.append(el('span',b.name),i);l.append(a);return l},'',99);
   const w=S.watch&&S.watch.address?S.watch:null;$('watch').textContent=w?'Stop watching':'Start watching';
   $('watchhint').textContent=w?'Open this in a remote desktop (RDP) app. It turns off after an hour.':'View only. An icon on their screen shows while you are connected.';
   $('access').hidden=!w;if(w)$('access').replaceChildren(...[['Address',w.address],['User',w.user],['Password',w.password]].flatMap(([k,v])=>[el('dt',k),el('dd',v)]));
   $('notify').value=S.notify;$('topicbox').hidden=S.notify==='off';$('topic').textContent=S.topic;
   if(!dirty)for(const k of['week','weekend'])for(const f of['start','end','cap'])$('hours').elements[k+'-'+f].value=S[k][f]}
 function drawLog(){for(const b of all('[data-show]'))b.setAttribute('aria-pressed',b.dataset.show===show);
-  fill('log',rows.filter(r=>show==='all'||r.ok===(show==='ok')),r=>{const l=el('li'),s=el('span',r.host);s.append(el('small',r.first===r.last?r.first:r.first+' to '+r.last));l.append(s,r.ok?el('small','Opened'):el('small','Blocked','off'));return l},'Nothing here for this day.')}
+  fill('log',rows.filter(r=>show==='all'||r.ok===(show==='ok')),r=>{const l=el('li'),s=el('span',r.host);s.append(el('small',r.first===r.last?r.first:r.first+' to '+r.last));l.append(s,r.ok?el('small','Opened'):el('small','Blocked','off'));return l},'Nothing here for this day.',15)}
 async function log(day){logAt=Date.now();try{const d=await api('/api/log'+(day?'?day='+encodeURIComponent(day):''));
   $('day').hidden=!d.days.length;$('day').replaceChildren(...d.days.map(x=>{const o=el('option',new Date(x+'T12:00').toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}));o.value=x;o.selected=x===d.day;return o}));rows=d.rows;drawLog()}catch(e){say(e.message)}}
-function tab(){const t=['sites','activity','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'now';
+// ---------- charts ----------
+const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),date=(t,o)=>new Date(t*1000).toLocaleDateString([],o);
+const mins=m=>dur(Math.round(m)),rate=k=>k>=1024?(k/1024).toFixed(1)+' MB/s':Math.round(k)+' KB/s',pct=v=>Math.round(v)+'%',deg=v=>Math.round(v)+' °C';
+function svg(n,a,t){const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
+const dayAt=i=>{const d=new Date(T.from*1000);d.setDate(d.getDate()+i);return d.getTime()/1000};
+// Where the names under a chart go, from 0 to 1.
+const ticks=()=>T.days===1?[6,12,18].map(h=>[h/24,String(h).padStart(2,'0')+':00']):[...Array(T.days).keys()].filter(i=>T.days<8||i%5===2).map(i=>[(i+.5)/T.days,date(dayAt(i),T.days<8?{weekday:'short'}:{day:'numeric',month:'short'})]);
+// One chart: bars or a line. Slide a finger over it, or use the arrow keys, to read a value above it.
+function plot(id,title,o){const box=$(id),v=o.values,W=Math.max(240,box.clientWidth||300),H=o.bars?150:84,L=o.pad||38,R=6,B=20,top=o.bars?18:6,w=W-L-R,h=H-top-B,n=v.length,x=i=>L+(i+.5)/n*w,y=q=>top+h-Math.min(1,q/o.max)*h;
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,height:H,tabindex:0,role:'img','aria-label':title+'. '+o.rest}),out=el('output',o.rest),head=el('h3',title);head.append(out);
+  for(const q of o.marks){g.append(svg('line',{class:'grid',x1:L,x2:W-R,y1:y(q),y2:y(q)}),svg('text',{x:L-6,y:y(q)+4,'text-anchor':'end'},o.tick(q)))}
+  for(const[f,t]of ticks())g.append(svg('text',{x:L+f*w,y:H-4,'text-anchor':f>.96?'end':'middle'},t));
+  const bars=[];
+  if(o.bars){const bw=Math.min(24,Math.max(3,w/n-2)),peak=v.reduce((m,q,i)=>q>(v[m]||0)?i:m,0);
+    v.forEach((q,i)=>{if(!q)return;const t=Math.min(y(q),top+h-1),r=Math.min(4,bw/2,top+h-t),a=x(i)-bw/2,b=svg('path',{class:'bar',d:`M${a} ${top+h}V${t+r}q0 ${-r} ${r} ${-r}h${bw-2*r}q${r} 0 ${r} ${r}V${top+h}z`});bars[i]=b;g.append(b)});
+    if(v[peak]){const px=x(peak);g.append(svg('text',{class:'cap',x:px,y:y(v[peak])-5,'text-anchor':px>W-40?'end':px<L+24?'start':'middle'},o.show(v[peak])))}}
+  else{let run=[];const flush=()=>{if(run.length===1)g.append(svg('circle',{class:'dot',cx:x(run[0]),cy:y(v[run[0]]),r:3}));else if(run.length){const d='M'+run.map(i=>x(i).toFixed(1)+' '+y(v[i]).toFixed(1)).join('L');
+      g.append(svg('path',{class:'wash',d:d+`L${x(run.at(-1))} ${top+h}L${x(run[0])} ${top+h}z`}),svg('path',{class:'line',d}))}run=[]};v.forEach((q,i)=>q==null?flush():run.push(i));flush()}
+  const cross=svg('line',{class:'cross',y1:top,y2:top+h,visibility:'hidden'}),dot=svg('circle',{class:'dot',r:5,visibility:'hidden'});if(!o.bars)g.append(cross,dot);
+  let at=-1;const read=i=>{at=Math.max(0,Math.min(n-1,i));const q=v[at];out.textContent=o.name(at)+': '+(q==null?o.none:o.show(q));
+    if(o.bars){g.classList.add('dim');bars.forEach((b,j)=>b.classList.toggle('hit',j===at))}
+    else{for(const k of['x1','x2'])cross.setAttribute(k,x(at));cross.setAttribute('visibility','visible');dot.setAttribute('visibility',q==null?'hidden':'visible');if(q!=null){dot.setAttribute('cx',x(at));dot.setAttribute('cy',y(q))}}};
+  const rest=()=>{at=-1;out.textContent=o.rest;g.classList.remove('dim');cross.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden')};
+  const move=e=>{const b=g.getBoundingClientRect();read(Math.floor(((e.clientX-b.left)/b.width*W-L)/w*n))};
+  g.onpointerdown=g.onpointermove=move;g.onpointerleave=e=>{if(e.pointerType==='mouse')rest()};g.onblur=rest;
+  g.onkeydown=e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];if(s){e.preventDefault();read(at<0?n-1:at+s)}};
+  box.replaceChildren(head,g)}
+function table(id,head,rows){const line=(c,t)=>{const r=el('tr');r.append(...c.map(x=>el(t,x)));return r};$(id).replaceChildren(line(head,'th'),...rows.map(r=>line(r,'td')))}
+const tiles=(id,x)=>$(id).replaceChildren(...x.map(([k,v])=>{const d=el('div');d.append(el('dt',k),el('dd',v));return d}));
+function ranks(id,items,no){fill(id,items.map(e=>({...e,max:items[0].n})),e=>{const l=el('li',null,'rank'+(no?' no':'')),i=el('i');i.style.width=e.n/e.max*100+'%';l.append(el('span',e.site),el('span',e.n+'×'),i);return l},no?'Nothing blocked.':'Nothing opened.',5)}
+function drawStats(){const one=T.days===1,known=T.screen.filter(q=>q!=null),avg=known.length?T.total/known.length:0,has=a=>a.filter(q=>q!=null),last=a=>has(a).at(-1);
+  tiles('tiles',[[one?'Screen time':'Average a day',mins(one?T.total:avg)],['Sites opened',T.sites],['Blocked tries',T.tries]]);peek('screen',one?mins(T.total):mins(avg)+' a day');peek('top',T.opened.length?T.opened[0].site:'');
+  const name=i=>one?String(i).padStart(2,'0')+':00 to '+String(i+1).padStart(2,'0')+':00':date(dayAt(i),{weekday:'short',day:'numeric',month:'short'});
+  let max=60,step=30;if(!one){const top=Math.max(60,...known);step=[30,60,120,180,240,360,480].find(q=>q*3>=top)||720;max=Math.ceil(top/step)*step}
+  const marks=[];for(let q=0;q<=max;q+=step)marks.push(q);
+  plot('c-screen',one?'By hour':'By day',{bars:true,values:T.screen,max,marks,tick:q=>q?dur(q):'0',pad:44,show:mins,name,none:'not recorded',rest:one?'':'Total '+mins(T.total)});
+  table('t-screen',[one?'Hour':'Day','Screen time'],T.screen.map((q,i)=>[name(i),q==null?'Not recorded':mins(q)]));
+  const start=dayAt(0),first=T.since?new Date(T.since+'T00:00').getTime()/1000:0;$('since').hidden=!!first&&first<=start;$('since').textContent=first?'Recorded since '+date(first,{day:'numeric',month:'long'})+'.':'Recording has just started. Look again in a minute.';
+  ranks('opened',T.opened);ranks('blocked',T.blocked,true);
+  tiles('pctiles',[['On for',mins(T.uptime)],['Disk used',pct(T.disk)],['Disk free',T.disk_gb+' GB']]);peek('pc',last(T.cpu)==null?'':'Processor '+pct(last(T.cpu)));
+  const when=i=>{const t=T.from+i*T.step;return(one?'':date(t,{weekday:'short',day:'numeric'})+', ')+clock(t)},high=a=>Math.max(...has(a),0);
+  const line=(id,title,a,max,marks,show,tick)=>{$(id).hidden=!has(a).length;if(has(a).length)plot(id,title,{values:a,max,marks,show,tick:tick||show,name:when,none:'off',rest:(one?'Now '+show(last(a))+', highest ':'Highest ')+show(high(a))})};
+  line('c-cpu','Processor',T.cpu,100,[0,50,100],pct);line('c-mem','Memory',T.mem,100,[0,50,100],pct);line('c-temp','Temperature',T.temp,100,[0,50,100],deg,q=>q+'°');
+  const m=[64,128,256,512,1024,2048,5120,10240,20480,51200,102400].find(q=>q>=high(T.net))||204800;line('c-net','Internet use',T.net,m,[0,m],rate,q=>q>=1024?q/1024+' MB':q?q+' KB':'0');
+  table('t-pc',['Time','Proc.','Mem.','Net','Temp.'],T.cpu.map((q,i)=>q==null?null:[when(i),pct(q),pct(T.mem[i]),rate(T.net[i]),T.temp[i]==null?'':deg(T.temp[i])]).filter(Boolean).reverse())}
+async function loadStats(){statsAt=Date.now();const want=days;$('charts').classList.add('busy');try{const d=await api('/api/stats?days='+want);if(want!==days)return;T=d;drawStats()}catch(e){if(!e.lost)say(e.message)}$('charts').classList.remove('busy')}
+for(const b of all('[data-days]'))b.onclick=()=>{days=+b.dataset.days;for(const o of all('[data-days]'))o.setAttribute('aria-pressed',o===b);loadStats()};
+let turned;addEventListener('resize',()=>{clearTimeout(turned);turned=setTimeout(()=>{if(T&&here()==='activity')drawStats()},150)});
+const here=()=>['sites','activity','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'now';
+function tab(){const t=here();
   for(const d of all('[data-tab]'))d.hidden=d.dataset.tab!==t;for(const a of all('nav a'))a.hash==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
-  scrollTo(0,0);if(t==='activity'&&S&&Date.now()-logAt>15000)log($('day').value)}
+  scrollTo(0,0);if(!S)return;draw();if(t==='activity'){if(Date.now()-statsAt>15000)loadStats();if(Date.now()-logAt>15000)log($('day').value)}}
 addEventListener('hashchange',tab);
 $('lock').onclick=()=>act({op:'lock',on:!S.locked},S.locked?'Unlocked':'Locked',null,$('lock'));
 for(const b of all('[data-bonus]'))b.onclick=()=>act({op:'bonus',min:+b.dataset.bonus},b.textContent.slice(1)+' added',null,b);
@@ -177,5 +257,5 @@ $('day').onchange=()=>log($('day').value);for(const b of all('[data-show]'))b.on
 $('scan').onclick=async()=>{const b=$('scan');b.disabled=true;b.textContent='Checking';try{const a=await api('/api/apps');$('apps').replaceChildren(...[['Open now',a.running],['Programs in their own folder',a.own],['Installed',a.installed]].flatMap(([t,x])=>{const u=el('ul',null,'scroll');u.append(...(x.length?x:['None']).map(n=>el('li',n)));return[el('h3',t+(x.length?' ('+x.length+')':'')),u]}))}catch(e){say(e.message)}b.disabled=false;b.textContent='Check again'};
 $('signout').onclick=async()=>{try{await api('/api/logout',{});signedOut()}catch(e){say(e.message)}};
 $('login').querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api('/api/login',{password:$('pw').value});$('pw').value='';await load()}catch(x){say(x.message)}b.disabled=false};
-load();setInterval(()=>{if($('login').hidden&&!document.hidden)load()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)load()});
+load();setInterval(()=>{if($('login').hidden&&!document.hidden){load();if(S&&here()==='activity'&&Date.now()-statsAt>55000&&!document.activeElement.closest('.plot'))loadStats()}},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)load()});
 </script></body></html>
