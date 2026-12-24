@@ -97,7 +97,7 @@ Then use your kid's account for a while. Sites often need a few helper addresses
 
 Approving `example.com` also approves everything under it, like `games.example.com`.
 
-Your kid opens **Ask for a website** from the apps menu to send a request. They get a warning 15, 5 and 1 minutes before the PC locks.
+Your kid opens **Ask for a website** from the apps menu to send a request. When you approve a site, a notification tells them, and it is listed on that page. They get a warning 15, 5 and 1 minutes before the PC locks.
 
 **Unsaved work is lost** if the PC stays locked for 5 minutes, because your kid is then logged out. This also applies to **Lock now**, which gives no warning. Unlocking or giving extra time within those 5 minutes keeps everything open.
 

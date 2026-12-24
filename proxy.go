@@ -420,6 +420,7 @@ func (p *proxy) page(w http.ResponseWriter, code int, msg string) {
 		Paused bool
 		Open   string
 		Rows   []row
+		Yes    []string // asked for, and approved since
 	}
 	p.mu.Lock()
 	data.Msg, data.Paused = msg, p.allow.Paused
@@ -427,7 +428,11 @@ func (p *proxy) page(w http.ResponseWriter, code int, msg string) {
 		data.Open = time.Unix(p.allow.OpenUntil, 0).Format("15:04")
 	}
 	for _, h := range slices.SortedFunc(maps.Keys(p.seen), func(a, b string) int { return int(p.seen[b].T - p.seen[a].T) }) {
-		if len(data.Rows) < 8 && !matches(h, p.allow.Rules) {
+		if matches(h, p.allow.Rules) {
+			if len(data.Yes) < 8 && p.seen[h].Asked > 0 {
+				data.Yes = append(data.Yes, h)
+			}
+		} else if len(data.Rows) < 8 {
 			data.Rows = append(data.Rows, row{h, p.seen[h].Asked > 0})
 		}
 	}

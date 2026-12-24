@@ -317,6 +317,11 @@ func TestAskPage(t *testing.T) {
 	if !strings.Contains(ask("wanted.org", "same-origin"), "Request sent.") || r.seen["wanted.org"].Asked == 0 {
 		t.Error("the request was lost")
 	}
+	must(t, act(action{Op: "allow", Host: "wanted.org"}))
+	r.reload()
+	if page := ask("other.org", "same-origin"); !strings.Contains(page, `<a href="https://wanted.org/">`) {
+		t.Error("the approval is not shown")
+	}
 	ask("sneaky.org", "cross-site")
 	if _, ok := r.seen["sneaky.org"]; ok {
 		t.Error("another site could send requests")

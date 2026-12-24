@@ -3,10 +3,11 @@
 body{font:17px/1.5 system-ui,sans-serif;background:#f3f6f4;color:#17231d;max-width:34rem;margin:12vh auto;padding:0 1.2rem}
 h1{font-size:1.7rem;margin:0 0 .3rem}form{display:flex;gap:.5rem;margin:0}ul{list-style:none;padding:0}
 li{display:flex;justify-content:space-between;align-items:center;padding:.55rem 0;border-top:1px solid #cfdad3;gap:1rem}
-span{overflow-wrap:anywhere}input{flex:1;min-width:0}input,button{font:inherit;padding:.5rem .8rem;border-radius:8px;border:1px solid #8fa398}
+span,a{overflow-wrap:anywhere}a{color:#1d5c42}input{flex:1;min-width:0}input,button{font:inherit;padding:.5rem .8rem;border-radius:8px;border:1px solid #8fa398}
 button{background:#1d5c42;color:#fff;border-color:#1d5c42;cursor:pointer}.note{font-weight:600}em{color:#4c6157}</style>
 <h1>Ask for a website</h1><p>Only approved websites open on this computer. Need another one? Ask here.</p>
 <p>The names of the sites you open or try to open are kept for 20 days. The person who manages this computer can see them, and which apps are on it. They can also view this screen; an icon in the top bar shows when someone is connected.</p>
 {{if .Paused}}<p class=note>The internet is paused right now.</p>{{else if .Open}}<p class=note>All websites are open until {{.Open}}.</p>{{end}}<p class=note role=status>{{.Msg}}</p>
 <form method=post action=/ask><input name=host aria-label="Website" placeholder="example.com" required><button>Ask</button></form>
+{{if .Yes}}<h2>Approved</h2><ul>{{range .Yes}}<li><a href="https://{{.}}/">{{.}}</a></li>{{end}}</ul>{{end}}
 <h2>Blocked recently</h2><ul>{{range .Rows}}<li><span>{{.Host}}</span>{{if .Asked}}<em>Asked</em>{{else}}<form method=post action=/ask><input type=hidden name=host value="{{.Host}}"><button>Ask</button></form>{{end}}</li>{{else}}<li>Nothing blocked recently.</li>{{end}}</ul></html>

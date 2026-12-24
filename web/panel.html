@@ -141,7 +141,7 @@ function draw(force){
   const asked=S.seen.filter(e=>e.asked);$('requests').hidden=!asked.length;fill('asked',asked,ask,'');
   let c=$('count');if(!asked.length)c&&c.remove();else{if(!c){c=el('span');c.id='count';document.querySelector('nav a').append(c)}c.textContent=asked.length;c.setAttribute('aria-label',asked.length+' requests')}
   fill('seen',S.seen.filter(e=>!e.asked),ask,'Nothing blocked recently.');
-  fill('sites',S.sites,h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',b=>act({op:'deny',host:h},h+' removed',()=>act({op:'allow',host:h},h+' is back'),b),'Remove '+h));return l},'None yet. Groups are listed above.');
+  fill('sites',S.sites,h=>{const l=el('li');l.append(el('span',h),btn('Remove','bad',b=>act({op:'deny',host:h},h+' removed',()=>act({op:'allow',host:h,quiet:true},h+' is back'),b),'Remove '+h));return l},'None yet. Groups are listed above.');
   fill('bundles',S.bundles,b=>{const l=el('li'),a=el('label',null,'switch'),i=el('input');i.type='checkbox';i.checked=b.on;i.onchange=()=>act({op:'bundle',id:b.id,on:i.checked},b.name+(i.checked?' on':' off'));a.append(el('span',b.name),i);l.append(a);return l},'');
   const w=S.watch&&S.watch.address?S.watch:null;$('watch').textContent=w?'Stop watching':'Start watching';
   $('watchhint').textContent=w?'Open this in a remote desktop (RDP) app. It turns off after an hour.':'View only. An icon on their screen shows while you are connected.';

@@ -82,6 +82,9 @@ EOS
   check "GNOME session starts" eventually shell_up
   loginctl list-sessions --no-legend
   check "message on the screen" eventually homeguard message 'Dinner in 10 minutes $(id) <b>&'
+  runuser -u kid1 -- env XDG_RUNTIME_DIR="/run/user/$(id -u kid1)" timeout 20 busctl --user monitor org.freedesktop.Notifications >/tmp/notices 2>&1 &
+  sleep 2; check "approve a site while they are logged in" homeguard allow approved.example.org
+  check "they are told it is approved" soon grep -q "approved.example.org is open now" /tmp/notices
   check "watch the screen" homeguard watch
   sed 's/password:.*/password: (hidden)/' /tmp/out | tail -2
   kid_port() { ss -ltnHe | grep -q "uid:$(id -u kid1) "; }

@@ -303,6 +303,35 @@ func TestThingsThatHappenOnce(t *testing.T) {
 	}
 }
 
+func TestKidIsToldAboutApprovals(t *testing.T) {
+	f := newFake(t)
+	var told []string
+	broken := false
+	fakeRun := run
+	run = func(in, name string, args ...string) result {
+		if name == "runuser" {
+			told = append(told, in)
+			return result{ok: !broken}
+		}
+		return fakeRun(in, name, args...)
+	}
+	must(t, act(action{Op: "allow", Host: "https://www.new.org/page"}))
+	must(t, act(action{Op: "allow", Host: "new.org"})) // already open
+	must(t, act(action{Op: "allow", Host: "back.org", Quiet: true}))
+	must(t, act(action{Op: "deny", Host: "new.org"}))
+	must(t, act(action{Op: "pause", On: true}))
+	broken = true // the approval must stand anyway
+	must(t, act(action{Op: "allow", Host: "later.org"}))
+	f.out["loginctl list-sessions"] = ""
+	must(t, act(action{Op: "allow", Host: "away.org"}))
+	expect(t, told, "new.org is open now. Reload the page.", "later.org will open when the internet is back on.")
+	allow, err := readJSON[allowList](allowFile())
+	must(t, err)
+	if !matches("later.org", allow.Rules) || !matches("away.org", allow.Rules) {
+		t.Errorf("%+v", allow)
+	}
+}
+
 func TestExtraTimeCanBeTakenBack(t *testing.T) {
 	f := newFake(t)
 	f.clock = at("21:30")

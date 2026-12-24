@@ -174,6 +174,7 @@ type action struct {
 	ID      string   `json:"id"`
 	Mode    string   `json:"mode"`
 	Text    string   `json:"text"`
+	Quiet   bool     `json:"quiet"` // allow: do not tell the kid
 	Week    newHours `json:"week"`
 	Weekend newHours `json:"weekend"`
 }
@@ -188,11 +189,43 @@ func act(a action) error {
 	case "message", "logout", "poweroff", "testnotify":
 		return a.once()
 	}
-	err := withStore(func(cfg *config, st *state) error { return a.apply(cfg, st) })
+	var after config
+	opened := ""
+	err := withStore(func(cfg *config, st *state) error {
+		h, _ := cleanHost(a.Host)
+		news := a.Op == "allow" && !a.Quiet && !matches(h, cfg.rules())
+		if err := a.apply(cfg, st); err != nil {
+			return err
+		}
+		if news {
+			opened = h
+		}
+		after = *cfg
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(wakeFile(), []byte(now().String()), 0o600) // act now instead of at the next tick
+	err = os.WriteFile(wakeFile(), []byte(now().String()), 0o600) // act now instead of at the next tick
+	if opened != "" {
+		tellApproved(&after, opened)
+	}
+	return err
+}
+
+// tellApproved shows the kid that a site was approved. The approval stands even if this fails; their
+// "Ask for a website" page lists it too.
+func tellApproved(cfg *config, host string) {
+	if len(sessions(cfg.User)) == 0 {
+		return
+	}
+	text := host + " is open now. Reload the page."
+	if cfg.Paused {
+		text = host + " will open when the internet is back on."
+	}
+	if r := cfg.asUser(text, `timeout 3 notify-send -- "Website approved" "$(cat)"`); !r.ok {
+		fmt.Fprintln(os.Stderr, "approval notice failed:", r.err)
+	}
 }
 
 // once does the things that happen right away and leave no setting behind.
