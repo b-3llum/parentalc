@@ -54,9 +54,13 @@ fi
 if [ "$PART" = desktop ]; then
   export DEBIAN_FRONTEND=noninteractive HG_DESKTOP=y HG_SSH=n
   echo 'man-db man-db/auto-update boolean false' | debconf-set-selections
-  apt-get update -q >/dev/null
-  apt-get install -y -q --no-install-recommends gdm3 gnome-shell gnome-remote-desktop gnome-keyring \
-    libpam-gnome-keyring pipewire wireplumber >/tmp/apt 2>&1 || tail -20 /tmp/apt
+  # The package servers sometimes stall, so downloads get a time limit and a second and third try
+  printf 'Acquire::Retries "3";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' > /etc/apt/apt.conf.d/99timeouts
+  tries() { local n; for n in 1 2 3; do echo "      apt-get $3, try $n"; timeout -k 5 "$@" >/tmp/apt 2>&1 && return 0; tail -3 /tmp/apt; done; return 1; }
+  GNOME=(gdm3 gnome-shell gnome-remote-desktop gnome-keyring libpam-gnome-keyring pipewire wireplumber)
+  tries 60 apt-get update -q
+  tries 120 apt-get install -y -q --no-install-recommends --download-only "${GNOME[@]}"
+  apt-get install -y -q --no-install-recommends "${GNOME[@]}" >/tmp/apt 2>&1 || tail -20 /tmp/apt
   : > /etc/environment   # the CI image points every login at its own user's folders
   mkdir -p /etc/systemd/system/gnome-remote-desktop.service.d
   printf '[Service]\nEnvironment=G_MESSAGES_DEBUG=all\n' > /etc/systemd/system/gnome-remote-desktop.service.d/debug.conf
@@ -105,7 +109,8 @@ fi
 check "install" bash install.sh kid1
 check "open all day" all_day
 check "old settings survived" grep -q kept.example.org /etc/homeguard/config.json
-check "it is the Go version" fails grep -q python /usr/local/sbin/homeguard
+is_program() { [ "$(head -c 4 "$1" | tail -c 3)" = ELF ]; }
+check "it is the Go version" is_program /usr/local/sbin/homeguard
 echo "      memory: $(for s in homeguard homeguard-proxy; do ps -o rss= -p "$(systemctl show -P MainPID $s)"; done | xargs) KB"
 for s in homeguard homeguard-proxy homeguard-firewall; do check "$s is running" systemctl is-active $s; done
 check "kid cannot go direct" fails as kid1 curl -s -m 5 https://example.com
